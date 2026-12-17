@@ -59,6 +59,7 @@ class Download:
     seg_used: int = 0  # connection count used (0 = unknown / media)
     speed_history: list = field(default_factory=list, repr=False)  # ~1 Hz, 60 s window
     seg_pos: list = field(default_factory=list, repr=False)  # byte position per segment
+    seg_bounds: list = field(default_factory=list, repr=False)  # (start, end) per segment
     meta: dict = field(default_factory=dict)
     created: float = field(default_factory=time.time)
     finished_at: float = 0.0
@@ -405,6 +406,7 @@ class DownloadManager:
             dl.state = State.RUNNING
             dl.seg_used = len(segs)
             dl.seg_pos = [s for s, _ in segs]
+            dl.seg_bounds = [(s, e) for s, e in segs]
             self._notify(dl)
 
             # ---- download ----
