@@ -18,6 +18,7 @@ def load() -> dict:
         "dest": str(Path.home() / "Downloads" / "GrabIt"),
         "autostart": False,      # run as background service at login
         "start_minimized": False,  # start hidden in the tray
+        "theme": "system",        # "dark" | "light" | "system"
     }
     try:
         data = json.loads(SETTINGS_FILE.read_text())

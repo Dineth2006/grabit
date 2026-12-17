@@ -1,12 +1,17 @@
 # -*- mode: python ; coding: utf-8 -*-
 
+from PyInstaller.utils.hooks import collect_all
+
+# bundles the ffmpeg.exe shipped with imageio-ffmpeg (needed by yt-dlp merges)
+_ff_datas, _ff_bins, _ff_hi = collect_all('imageio_ffmpeg')
+
 
 a = Analysis(
     ['entry.py'],
     pathex=[],
-    binaries=[],
-    datas=[('app', 'app')],
-    hiddenimports=[],
+    binaries=_ff_bins,
+    datas=[('app', 'app')] + _ff_datas,
+    hiddenimports=_ff_hi,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -22,6 +27,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name='GrabIt',
+    icon='assets/grabit.ico',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

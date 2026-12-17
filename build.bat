@@ -7,10 +7,7 @@ if not exist .venv\Scripts\python.exe (
   exit /b 1
 )
 .venv\Scripts\python.exe -m pip install --quiet pyinstaller
-.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean ^
-  --onedir --windowed --name GrabIt ^
-  --add-data "app;app" ^
-  entry.py
+.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean GrabIt.spec
 if errorlevel 1 (
   echo [!] build failed
   exit /b 1

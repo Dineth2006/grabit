@@ -7,12 +7,12 @@
   gap: 8px;
   padding: 8px 10px;
   box-sizing: border-box;
-  background: #0f172a;
-  color: #f8fafc;
-  border: 1px solid #334155;
+  background: #14141c;
+  color: #f5f5f7;
+  border: 1px solid #23232f;
   border-radius: 10px;
   font: 13px/1.2 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .55);
   animation: gi-in .12s ease-out;
 }
 @keyframes gi-in { from { opacity: 0; transform: translateY(6px); } }
@@ -33,8 +33,8 @@
   border-radius: 7px;
   font: inherit;
 }
-#gi-go { background: #2563eb; color: #fff; }
-#gi-go:hover { background: #1d4ed8; }
-#gi-alt { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
-#gi-alt:hover { background: #273449; }
+#gi-go { background: #6366f1; color: #fff; font-weight: 600; }
+#gi-go:hover { background: #7d80f3; }
+#gi-alt { background: #191922; color: #a1a1aa; border: 1px solid #23232f; }
+#gi-alt:hover { background: #20202b; color: #f5f5f7; }
 #gi-pill.busy button { opacity: .5; pointer-events: none; }

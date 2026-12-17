@@ -9,6 +9,7 @@ import json
 import os
 import socket
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -17,6 +18,30 @@ BASE_PORT = 8787
 PORT_SPAN = 10
 USER_DATA = Path(os.environ.get("GRABIT_DATA",
                                 Path.home() / "AppData" / "Roaming" / "GrabIt"))
+
+# ---- security: only the browser extension (or local non-browser clients) ----
+# The server binds 127.0.0.1 (LAN devices can never reach it), but ANY
+# website the user visits could otherwise call it through the visitor's
+# browser. Requests carrying a non-extension Origin get 403; requests with
+# no Origin (curl, CLI, local tools) are allowed.
+
+
+class RateLimiter:
+    """Global cap on /api/add: max `limit` adds per `window` seconds."""
+
+    def __init__(self, limit: int = 20, window: float = 60.0):
+        self.limit, self.window = limit, window
+        self.hits: list[float] = []
+        self.mu = threading.Lock()
+
+    def allow(self) -> bool:
+        now = time.time()
+        with self.mu:
+            self.hits = [t for t in self.hits if now - t < self.window]
+            if len(self.hits) >= self.limit:
+                return False
+            self.hits.append(now)
+            return True
 
 SITE_HINTS = (
     "youtube.com", "youtu.be", "tiktok.com", "instagram.com", "facebook.com",
@@ -37,6 +62,7 @@ class ApiServer:
         self.port: int | None = None
         self._httpd = None
         self._thread: threading.Thread | None = None
+        self.rate = RateLimiter()
 
     # ---------- lifecycle ----------
 
@@ -80,9 +106,22 @@ def _make_handler(api: ApiServer):
             pass
 
         def _cors(self):
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            # Echo the Origin back only for our browser extension; web pages
+            # get no CORS headers, so their fetch() is blocked by the browser.
+            o = self.headers.get("Origin") or ""
+            if o.lower().startswith("chrome-extension://"):
+                self.send_header("Access-Control-Allow-Origin", o)
+                self.send_header("Access-Control-Allow-Methods",
+                                 "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
+        def _origin_ok(self) -> bool:
+            """Reject requests that carry a non-extension Origin (web pages)."""
+            o = self.headers.get("Origin") or ""
+            if o and not o.lower().startswith("chrome-extension://"):
+                self._json({"ok": False, "error": "forbidden origin"}, 403)
+                return False
+            return True
 
         def _json(self, obj: dict, code: int = 200):
             body = json.dumps(obj).encode()
@@ -94,12 +133,16 @@ def _make_handler(api: ApiServer):
             self.wfile.write(body)
 
         def do_OPTIONS(self):
+            if not self._origin_ok():
+                return
             self.send_response(204)
             self._cors()
             self.send_header("Content-Length", "0")
             self.end_headers()
 
         def do_GET(self):
+            if not self._origin_ok():
+                return
             p = urlparse(self.path).path
             if p == "/":
                 self._json({"ok": True, "name": "grabit", "version": "0.1.0"})
@@ -112,6 +155,8 @@ def _make_handler(api: ApiServer):
                 self._json({"ok": False, "error": "not found"}, 404)
 
         def do_POST(self):
+            if not self._origin_ok():
+                return
             p = urlparse(self.path).path
             try:
                 n = int(self.headers.get("Content-Length") or 0)
@@ -121,6 +166,10 @@ def _make_handler(api: ApiServer):
                 return
 
             if p == "/api/add":
+                if not api.rate.allow():
+                    self._json({"ok": False,
+                                "error": "rate limit: max 20 adds/min"}, 429)
+                    return
                 url = (data.get("url") or "").strip()
                 if not url.startswith(("http://", "https://")):
                     self._json({"ok": False, "error": "bad url"}, 400)

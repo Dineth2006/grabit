@@ -1,0 +1,290 @@
+Inno Setup 6 Command-Line Compiler
+Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
+Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.
+Portions Copyright (C) 2001-2004 Alex Yackimoff. All rights reserved.
+https://www.innosetup.com
+
+Compiler engine version: Inno Setup 6.7.3
+Non-commercial use only
+
+Preprocessing
+   Reading file: C:\Users\rhbdi\AppData\Local\Programs\Inno Setup 6\ISPPBuiltins.iss
+Parsing [Setup] section, line 13
+Parsing [Setup] section, line 14
+Parsing [Setup] section, line 15
+Parsing [Setup] section, line 16
+Parsing [Setup] section, line 17
+Parsing [Setup] section, line 18
+Parsing [Setup] section, line 19
+Parsing [Setup] section, line 20
+Parsing [Setup] section, line 21
+Parsing [Setup] section, line 22
+Parsing [Setup] section, line 23
+Parsing [Setup] section, line 24
+Parsing [Setup] section, line 25
+Parsing [Setup] section, line 26
+Reading file (WizardImageFile)
+Reading file (WizardSmallImageFile)
+Preparing Setup program executable
+   Verification successful
+   Updating icons (Setup.e32)
+   Updating version info (Setup.e32)
+Determining language code pages
+Parsing [Languages] section, line 29
+   Reading file: C:\Users\rhbdi\AppData\Local\Programs\Inno Setup 6\Default.isl
+   Messages in script file
+Reading default messages from Default.isl
+Parsing [Languages] section, line 29
+   Reading file: C:\Users\rhbdi\AppData\Local\Programs\Inno Setup 6\Default.isl
+Parsing [LangOptions], [Messages], and [CustomMessages] sections
+   Messages in script file
+Reading [Code] section
+Parsing [Tasks] section, line 32
+Parsing [Icons] section, line 39
+Parsing [Icons] section, line 40
+Parsing [Icons] section, line 41
+Parsing [Run] section, line 44
+Parsing [Files] section, line 35
+Parsing [Files] section, line 36
+Deleting GrabIt-Setup-1.0.0.exe from output directory
+Creating setup files
+   Verification successful
+   Updating icons (Setup.exe)
+   Compressing: C:\dev\grabit\dist\GrabIt\GrabIt.exe
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\base_library.zip
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\libcrypto-3-x64.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\libffi-8.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\libssl-3-x64.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\pyexpat.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\python3.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\python314.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\select.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\sqlite3.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\unicodedata.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\VCRUNTIME140.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\VCRUNTIME140_1.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_asyncio.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_bz2.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_ctypes.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_decimal.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_elementtree.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_hashlib.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_lzma.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_multiprocessing.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_overlapped.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_queue.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_socket.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_sqlite3.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_ssl.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_uuid.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_wmi.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\_zstd.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\api_server.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\completed_page.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\downloads_page.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\engine.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\gui.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\main.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\new_download.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\settings.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\settings_dialog.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\theme.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\version.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\ytdlp.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\__init__.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\__pycache__\api_server.cpython-314.pyc
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\__pycache__\completed_page.cpython-314.pyc
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\__pycache__\downloads_page.cpython-314.pyc
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\__pycache__\engine.cpython-314.pyc
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\__pycache__\gui.cpython-314.pyc
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\__pycache__\main.cpython-314.pyc
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\__pycache__\new_download.cpython-314.pyc
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\__pycache__\settings.cpython-314.pyc
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\__pycache__\settings_dialog.cpython-314.pyc
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\__pycache__\theme.cpython-314.pyc
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\__pycache__\version.cpython-314.pyc
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\__pycache__\ytdlp.cpython-314.pyc
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\app\__pycache__\__init__.cpython-314.pyc
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\certifi\cacert.pem
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\certifi\py.typed
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\charset_normalizer\cd.cp314-win_amd64.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\charset_normalizer\md.cp314-win_amd64.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg\_definitions.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg\_io.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg\_parsing.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg\_utils.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg\__init__.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg\binaries\ffmpeg-win-x86_64-v7.1.exe
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg\binaries\README.md
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg\binaries\__init__.py
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg-0.6.0.dist-info\INSTALLER
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg-0.6.0.dist-info\LICENSE
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg-0.6.0.dist-info\METADATA
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg-0.6.0.dist-info\RECORD
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg-0.6.0.dist-info\REQUESTED
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg-0.6.0.dist-info\top_level.txt
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\imageio_ffmpeg-0.6.0.dist-info\WHEEL
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\MSVCP140.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\MSVCP140_1.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\MSVCP140_2.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\opengl32sw.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\pyside6.abi3.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\Qt6Core.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\Qt6Gui.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\Qt6Network.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\Qt6OpenGL.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\Qt6Pdf.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\Qt6Qml.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\Qt6QmlMeta.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\Qt6QmlModels.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\Qt6QmlWorkerScript.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\Qt6Quick.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\Qt6Svg.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\Qt6VirtualKeyboard.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\Qt6Widgets.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\QtCore.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\QtGui.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\QtNetwork.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\QtWidgets.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\VCRUNTIME140.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\VCRUNTIME140_1.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\generic\qtuiotouchplugin.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\iconengines\qsvgicon.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\imageformats\qgif.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\imageformats\qicns.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\imageformats\qico.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\imageformats\qjpeg.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\imageformats\qpdf.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\imageformats\qsvg.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\imageformats\qtga.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\imageformats\qtiff.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\imageformats\qwbmp.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\imageformats\qwebp.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\networkinformation\qnetworklistmanager.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\platforminputcontexts\qtvirtualkeyboardplugin.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\platforms\qdirect2d.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\platforms\qminimal.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\platforms\qoffscreen.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\platforms\qwindows.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\styles\qmodernwindowsstyle.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\tls\qcertonlybackend.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\tls\qopensslbackend.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\plugins\tls\qschannelbackend.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_ar.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_bg.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_ca.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_cs.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_da.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_de.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_en.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_es.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_fa.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_fi.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_fr.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_gd.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_he.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_hr.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_hu.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_it.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_ja.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_ka.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_kk.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_ko.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_lg.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_lv.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_nl.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_nn.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_pl.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_pt_BR.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_ru.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_sk.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_sv.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_tr.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_uk.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_zh_CN.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qtbase_zh_TW.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_ar.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_bg.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_ca.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_cs.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_da.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_de.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_en.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_es.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_fa.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_fi.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_fr.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_gd.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_gl.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_he.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_ar.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_bg.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_ca.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_cs.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_da.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_de.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_en.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_es.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_fr.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_gl.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_hr.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_hu.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_it.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_ja.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_ka.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_kk.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_ko.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_nl.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_nn.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_pl.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_pt_BR.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_ru.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_sk.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_sl.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_sv.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_tr.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_uk.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_zh_CN.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_help_zh_TW.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_hr.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_hu.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_it.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_ja.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_ka.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_kk.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_ko.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_lg.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_lt.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_lv.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_nl.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_nn.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_pl.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_pt_BR.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_pt_PT.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_ru.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_sk.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_sl.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_sv.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_tr.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_uk.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_zh_CN.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\PySide6\translations\qt_zh_TW.qm
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\setuptools\_vendor\jaraco\text\Lorem ipsum.txt
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\shiboken6\MSVCP140.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\shiboken6\Shiboken.pyd
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\shiboken6\shiboken6.abi3.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\shiboken6\VCRUNTIME140.dll
+   Compressing: C:\dev\grabit\dist\GrabIt\_internal\shiboken6\VCRUNTIME140_1.dll
+   Compressing: C:\dev\grabit\extension\background.js
+   Compressing: C:\dev\grabit\extension\content.css
+   Compressing: C:\dev\grabit\extension\content.js
+   Compressing: C:\dev\grabit\extension\manifest.json
+   Compressing: C:\dev\grabit\extension\popup.html
+   Compressing: C:\dev\grabit\extension\popup.js
+   Compressing Setup program executable
+   Updating version info (Setup.exe)
+   Updating manifest (Setup.exe)
+
+
+Successful compile (69.922 sec). Resulting Setup program filename is:
+C:\dev\grabit\output\GrabIt-Setup-1.0.0.exe

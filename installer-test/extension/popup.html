@@ -3,53 +3,173 @@
 <head>
 <meta charset="utf-8">
 <style>
-  body { width: 340px; margin: 0; font: 13px -apple-system, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; }
-  header { padding: 10px 12px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
-  #state { font-size: 11px; font-weight: 400; }
-  .off { color: #f87171; } .on { color: #4ade80; }
-  main { padding: 0 12px 12px; }
-  input, select { width: 100%; box-sizing: border-box; padding: 7px 8px; border-radius: 7px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font: inherit; }
-  input { margin-bottom: 8px; }
-  .row { display: flex; gap: 8px; }
+  :root {
+    --bg: #0a0a0f; --card: #14141c; --card2: #191922;
+    --border: #23232f; --text: #f5f5f7; --text2: #a1a1aa; --text3: #67677a;
+    --accent: #6366f1; --accent2: #7d80f3; --accent-soft: rgba(99,102,241,.14);
+    --green: #34d399; --green-soft: rgba(52,211,153,.14);
+    --amber: #fbbf24; --amber-soft: rgba(251,191,36,.14);
+    --red: #f87171; --red-soft: rgba(248,113,113,.14);
+    --input: #0f0f16;
+  }
+  * { box-sizing: border-box; }
+  body {
+    width: 360px; margin: 0; background: var(--bg); color: var(--text);
+    font: 13px/1.45 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 9px;
+    padding: 13px 16px 11px; border-bottom: 1px solid var(--border);
+  }
+  .logo {
+    width: 24px; height: 24px; border-radius: 7px; background: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 13px; font-weight: 700; flex: none;
+  }
+  .appname { font-weight: 700; font-size: 14px; letter-spacing: .2px; }
+  header .sp { flex: 1; }
+  .pill { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 99px; }
+  .pill.on  { background: var(--green-soft); color: var(--green); }
+  .pill.off { background: var(--red-soft);   color: var(--red); }
+  main { padding: 12px 16px 10px; }
+  .seclabel {
+    font-size: 10px; font-weight: 700; letter-spacing: 1.1px;
+    text-transform: uppercase; color: var(--text3); margin: 0 0 7px;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 11px; margin-bottom: 12px;
+  }
+  input[type=text], select {
+    width: 100%; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--input); color: var(--text);
+    font: inherit; outline: none;
+  }
+  input[type=text]:focus, select:focus { border-color: var(--accent); }
+  input[type=text]::placeholder { color: var(--text3); }
+  .row { display: flex; gap: 8px; margin-top: 9px; }
   .row select { flex: 1; }
-  button { padding: 7px 12px; border: 0; border-radius: 7px; background: #2563eb; color: #fff; font: inherit; cursor: pointer; }
-  button:hover { background: #1d4ed8; }
-  #msg { min-height: 16px; margin-top: 6px; font-size: 11px; }
-  #jobs { margin-top: 10px; max-height: 200px; overflow-y: auto; }
-  .job { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-top: 1px solid #1e293b; }
-  .job .n { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .job .s { font-size: 11px; opacity: .7; white-space: nowrap; }
-  .fin { color: #4ade80; } .err { color: #f87171; } .run { color: #60a5fa; }
-  .route { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
-  .route input { width: auto; margin: 0; }
-  button.alt { background: #334155; } button.alt:hover { background: #475569; }
-  .routed { margin-top: 4px; font-size: 11px; opacity: .7; min-height: 12px; }
+  button {
+    border: 0; border-radius: 8px; font: inherit; cursor: pointer; padding: 8px 12px;
+  }
+  .go { background: var(--accent); color: #fff; font-weight: 600; }
+  .go:hover { background: var(--accent2); }
+  .side { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+  .side:hover { background: var(--card2); color: var(--text); }
+  .switchrow { display: flex; align-items: center; gap: 10px; }
+  .switchrow .t { flex: 1; }
+  .switchrow .t b { display: block; font-size: 13px; }
+  .switchrow .t span { font-size: 11px; color: var(--text3); }
+  .switch { position: relative; width: 34px; height: 19px; flex: none; cursor: pointer; }
+  .switch input { display: none; }
+  .switch .tr {
+    position: absolute; inset: 0; border-radius: 99px;
+    background: var(--border); transition: background .15s;
+  }
+  .switch .tr::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 15px; height: 15px; border-radius: 50%; background: #fff;
+    transition: transform .15s;
+  }
+  .switch input:checked + .tr { background: var(--accent); }
+  .switch input:checked + .tr::after { transform: translateX(15px); }
+  .sitebtn { margin-top: 9px; width: 100%; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .chips:empty { display: none; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--card2); border: 1px solid var(--border);
+    color: var(--text2); font-size: 11px; padding: 3px 8px; border-radius: 99px;
+  }
+  .chip button { padding: 0; background: none; color: var(--text3); font-size: 12px; line-height: 1; }
+  .chip button:hover { color: var(--red); }
+  .jobshead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 7px; }
+  .jobshead .cnt { font-size: 11px; color: var(--text3); }
+  #jobs { display: flex; flex-direction: column; gap: 8px; max-height: 236px; overflow-y: auto; }
+  #jobs::-webkit-scrollbar { width: 8px; }
+  #jobs::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  .job { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+  .job .top { display: flex; gap: 8px; align-items: center; }
+  .job .n {
+    flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-weight: 600; font-size: 12.5px;
+  }
+  .job .bar { height: 3px; border-radius: 2px; background: var(--border); margin: 7px 0 5px; overflow: hidden; }
+  .job .bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+  .job.paused .bar i { background: var(--amber); }
+  .job .meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--text3); }
+  .job .meta .st.run { color: var(--text2); }
+  .job .meta .st.fin { color: var(--green); }
+  .job .meta .st.err { color: var(--red); }
+  .job .meta .st.pau { color: var(--amber); }
+  .empty { color: var(--text3); font-size: 12px; text-align: center; padding: 14px 0; }
+  #toast {
+    position: fixed; left: 0; right: 0; bottom: 0; padding: 9px 16px;
+    font-size: 12px; font-weight: 600; text-align: center;
+    transform: translateY(110%); transition: transform .18s ease-out;
+  }
+  #toast.show { transform: translateY(0); }
+  #toast.ok  { background: var(--green-soft); color: var(--green); }
+  #toast.err { background: var(--red-soft);   color: var(--red); }
+  footer {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 16px 11px; border-top: 1px solid var(--border);
+    font-size: 10.5px; color: var(--text3);
+  }
+  footer b { color: var(--text2); font-weight: 600; }
 </style>
 </head>
 <body>
-<header>GrabIt <span id="state">…</span></header>
+<header>
+  <div class="logo">↓</div>
+  <div class="appname">GrabIt</div>
+  <div class="sp"></div>
+  <div id="state" class="pill off">checking…</div>
+</header>
 <main>
-  <input id="url" type="url" placeholder="https://…">
-  <div class="row">
-    <select id="quality">
-      <option value="">Auto detect</option>
-      <option value="best">Best</option>
-      <option value="1080p">1080p</option>
-      <option value="720p">720p</option>
-      <option value="480p">480p</option>
-      <option value="360p">360p</option>
-      <option value="audio">Audio (mp3)</option>
-    </select>
-    <button id="add">Add</button>
+  <div class="card">
+    <p class="seclabel">New download</p>
+    <input id="url" type="text" placeholder="Paste a link — file or video page" spellcheck="false">
+    <div class="row">
+      <select id="quality">
+        <option value="">Auto detect</option>
+        <option value="best">Best quality</option>
+        <option value="1080p">1080p</option>
+        <option value="720p">720p</option>
+        <option value="480p">480p</option>
+        <option value="360p">360p</option>
+        <option value="audio">Audio only (mp3)</option>
+      </select>
+      <button id="add" class="go">Add</button>
+    </div>
   </div>
-  <div id="msg"></div>
-  <div class="route">
-    <label><input type="checkbox" id="routeAll"> Route <b>all</b> downloads</label>
-    <button id="routeSite" class="alt">Route this site's downloads</button>
+
+  <div class="card">
+    <div class="switchrow">
+      <div class="t">
+        <b>Route all downloads</b>
+        <span>Send every browser download to GrabIt</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="routeAll">
+        <span class="tr"></span>
+      </label>
+    </div>
+    <button id="routeSite" class="side sitebtn">+ Route this site's downloads</button>
+    <div id="chips" class="chips"></div>
   </div>
-  <div class="routed" id="routed"></div>
-  <div id="jobs"></div>
+
+  <div class="jobshead">
+    <p class="seclabel" style="margin:0">Downloads</p>
+    <span id="jcount" class="cnt"></span>
+  </div>
+  <div id="jobs"><div class="empty">No downloads yet</div></div>
 </main>
+<footer>
+  <span>GrabIt <b id="ver">1.0.0</b></span>
+  <span>16 threads per file</span>
+</footer>
+<div id="toast"></div>
 <script src="popup.js"></script>
 </body>
 </html>

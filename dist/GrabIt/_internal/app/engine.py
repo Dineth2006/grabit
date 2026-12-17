@@ -137,6 +137,7 @@ class DownloadManager:
         self.max_seg = max_seg
         self.on_update = on_update
         self._items: dict[str, Download] = {}
+        self._lim: dict[str, tuple[float, float]] = {}  # id -> (t, tokens)
         self._mu = threading.Lock()
         self._spd: dict[str, tuple[float, int]] = {}
         self._last_notify: dict[str, float] = {}
@@ -219,6 +220,20 @@ class DownloadManager:
     def _notify(self, dl: Download) -> None:
         self._emit(dl)
 
+    def _throttle(self, dl: Download, nbytes: int) -> None:
+        """Token-bucket pace control for per-job speed limits (bytes/s; 0 = off)."""
+        limit = dl.meta.get("speed_limit", 0)
+        if not limit:
+            return
+        now = time.time()
+        t, tokens = self._lim.get(dl.id, (now, 0.0))
+        tokens = min(float(limit), tokens + (now - t) * float(limit))
+        deficit = nbytes - tokens
+        if deficit > 0:
+            time.sleep(deficit / float(limit))
+            now = time.time()
+        self._lim[dl.id] = (now, max(0.0, tokens - nbytes))
+
     def _worker_range(self, dl: Download, start: int, end: int, out_f,
                       done_counter: list) -> None:
         """Download bytes [start, end) of dl.url into the shared part file."""
@@ -258,6 +273,7 @@ class DownloadManager:
                     out_f.seek(pos)
                     out_f.write(chunk)
                 pos += len(chunk)
+                self._throttle(dl, len(chunk))
                 with done_counter[0]:
                     done_counter[1] += len(chunk)
                     dl.done = done_counter[1]
@@ -320,6 +336,9 @@ class DownloadManager:
             segs: list[tuple[int, int]] = []
             if total and ranges_ok and remaining >= MIN_SEGMENT:
                 n = max(1, min(self.max_seg, remaining // MIN_SEGMENT))
+                hint = dl.meta.get("seg_count")
+                if hint:
+                    n = max(1, min(n, int(hint)))
                 size = remaining // n
                 for i in range(n):
                     s = done + i * size
