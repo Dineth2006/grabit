@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { width: 340px; margin: 0; font: 13px -apple-system, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; }
+  header { padding: 10px 12px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  #state { font-size: 11px; font-weight: 400; }
+  .off { color: #f87171; } .on { color: #4ade80; }
+  main { padding: 0 12px 12px; }
+  input, select { width: 100%; box-sizing: border-box; padding: 7px 8px; border-radius: 7px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font: inherit; }
+  input { margin-bottom: 8px; }
+  .row { display: flex; gap: 8px; }
+  .row select { flex: 1; }
+  button { padding: 7px 12px; border: 0; border-radius: 7px; background: #2563eb; color: #fff; font: inherit; cursor: pointer; }
+  button:hover { background: #1d4ed8; }
+  #msg { min-height: 16px; margin-top: 6px; font-size: 11px; }
+  #jobs { margin-top: 10px; max-height: 200px; overflow-y: auto; }
+  .job { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-top: 1px solid #1e293b; }
+  .job .n { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .job .s { font-size: 11px; opacity: .7; white-space: nowrap; }
+  .fin { color: #4ade80; } .err { color: #f87171; } .run { color: #60a5fa; }
+  .route { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
+  .route input { width: auto; margin: 0; }
+  button.alt { background: #334155; } button.alt:hover { background: #475569; }
+  .routed { margin-top: 4px; font-size: 11px; opacity: .7; min-height: 12px; }
+</style>
+</head>
+<body>
+<header>GrabIt <span id="state">…</span></header>
+<main>
+  <input id="url" type="url" placeholder="https://…">
+  <div class="row">
+    <select id="quality">
+      <option value="">Auto detect</option>
+      <option value="best">Best</option>
+      <option value="1080p">1080p</option>
+      <option value="720p">720p</option>
+      <option value="480p">480p</option>
+      <option value="360p">360p</option>
+      <option value="audio">Audio (mp3)</option>
+    </select>
+    <button id="add">Add</button>
+  </div>
+  <div id="msg"></div>
+  <div class="route">
+    <label><input type="checkbox" id="routeAll"> Route <b>all</b> downloads</label>
+    <button id="routeSite" class="alt">Route this site's downloads</button>
+  </div>
+  <div class="routed" id="routed"></div>
+  <div id="jobs"></div>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>

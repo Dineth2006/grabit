@@ -1,0 +1,40 @@
+#gi-pill {
+  all: initial;
+  position: fixed;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  font: 13px/1.2 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+  animation: gi-in .12s ease-out;
+}
+@keyframes gi-in { from { opacity: 0; transform: translateY(6px); } }
+
+#gi-sub {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: .85;
+}
+#gi-label { flex: 1; }
+
+#gi-pill button {
+  all: unset;
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font: inherit;
+}
+#gi-go { background: #2563eb; color: #fff; }
+#gi-go:hover { background: #1d4ed8; }
+#gi-alt { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+#gi-alt:hover { background: #273449; }
+#gi-pill.busy button { opacity: .5; pointer-events: none; }
