@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import shutil
 
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtCore import QPointF, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QMainWindow, QMenu, QProgressBar, QPushButton, QStackedWidget,
     QSystemTrayIcon, QVBoxLayout, QWidget,
 )
+from PySide6.QtCore import QSize
 
 from . import settings, theme
 from .api_server import looks_like_media
@@ -53,6 +54,37 @@ def make_icon() -> QIcon:
     return QIcon(_accent_pixmap(64, 14))
 
 
+def _line_icon(kind: str, color: str, size: int = 16) -> QIcon:
+    """Mockup-matching line icons (font-independent): downloads/completed/scheduled/files."""
+    pm = QPixmap(size, size)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    pen = QPen(QColor(color))
+    pen.setWidthF(1.6)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    p.setPen(pen)
+    p.setBrush(Qt.NoBrush)
+    if kind == "downloads":
+        p.drawLine(8, 2.5, 8, 10.5)
+        p.drawLine(4.5, 7.5, 8, 11)
+        p.drawLine(11.5, 7.5, 8, 11)
+        p.drawLine(3, 13.5, 13, 13.5)
+    elif kind == "completed":
+        p.drawPolyline(QPolygonF([QPointF(3.5, 8.5), QPointF(6.5, 11.5),
+                                  QPointF(12.5, 4.5)]))
+    elif kind == "scheduled":
+        p.drawEllipse(3, 3, 10, 10)
+        p.drawLine(8, 5.5, 8, 8)
+        p.drawLine(8, 8, 10.5, 9.5)
+    elif kind == "files":
+        for x, y in ((3, 3), (8.5, 3), (3, 8.5), (8.5, 8.5)):
+            p.drawRoundedRect(x, y, 4.5, 4.5, 1, 1)
+    p.end()
+    return QIcon(pm)
+
+
 def _page_placeholder(title: str) -> QWidget:
     w = QWidget()
     v = QVBoxLayout(w)
@@ -74,6 +106,7 @@ class GrabItWindow(QMainWindow):
 
     NAV = (("downloads", "Downloads"), ("completed", "Completed"),
            ("scheduled", "Scheduled"), ("files", "All files"))
+    NAV_ICONS = {"downloads": "↓", "completed": "✓", "scheduled": "◷", "files": "▦"}
 
     def __init__(self, mgr, media, api):
         super().__init__()
@@ -137,10 +170,10 @@ class GrabItWindow(QMainWindow):
     def _build_sidebar(self) -> QFrame:
         side = QFrame()
         side.setObjectName("sidebar")
-        side.setFixedWidth(232)
+        side.setFixedWidth(200)
         v = QVBoxLayout(side)
         v.setContentsMargins(14, 16, 14, 14)
-        v.setSpacing(10)
+        v.setSpacing(8)
 
         logo = QLabel()
         logo.setPixmap(_accent_pixmap(30, 8))
@@ -153,12 +186,10 @@ class GrabItWindow(QMainWindow):
         hl.addStretch(1)
         v.addLayout(hl)
 
-        new = QPushButton("New download")
-        new.setObjectName("go")
-        new.setFixedHeight(36)
-        new.clicked.connect(self._new_download)
-        v.addWidget(new)
-        v.addSpacing(8)
+        sec = QLabel("DOWNLOAD MANAGER")
+        sec.setObjectName("label")
+        v.addWidget(sec)
+        v.addSpacing(2)
 
         self.nav_btns: dict[str, QPushButton] = {}
         self.nav_counts: dict[str, QLabel] = {}
@@ -167,6 +198,8 @@ class GrabItWindow(QMainWindow):
             row.setObjectName("side")
             row.setCheckable(True)
             row.setFixedHeight(34)
+            row.setIcon(_line_icon(key, theme.THEMES[theme.current()]["text_2"]))
+            row.setIconSize(QSize(16, 16))
             row.clicked.connect(lambda _=False, k=key: self.navigate(k))
             self.nav_btns[key] = row
             cnt = QLabel("")
@@ -180,6 +213,22 @@ class GrabItWindow(QMainWindow):
             r.addWidget(cnt)
             v.addLayout(r)
             self.nav_counts[key] = cnt
+
+        div = QFrame()
+        div.setObjectName("hline")
+        div.setFixedHeight(1)
+        v.addWidget(div)
+
+        new = QPushButton("New download")
+        new.setObjectName("go")
+        new.setFixedHeight(38)
+        new.clicked.connect(self._new_download)
+        v.addWidget(new)
+        hint = QLabel("Ctrl N")
+        hint.setObjectName("muted")
+        hint.setStyleSheet("font-size:10px;")
+        v.addWidget(hint)
+        v.addSpacing(4)
 
         v.addStretch(1)
 
@@ -220,17 +269,17 @@ class GrabItWindow(QMainWindow):
         fl.setSpacing(10)
         dot = QLabel("●")
         dot.setStyleSheet("color:#34d399; font-size:9px;")
+        conn = QLabel("Connected")
+        conn.setObjectName("muted")
         note = QLabel("16 threads per file · No speed limit")
         note.setObjectName("muted")
-        self.status_dest = QLabel(f"saving to {self.mgr.dest_dir}")
-        self.status_dest.setObjectName("muted")
         self.lbl_speed = QLabel("↓ 0 B/s")
         self.lbl_speed.setStyleSheet("font-weight:700;")
         ver = QLabel(f"GrabIt {__version__}")
         ver.setObjectName("muted")
         fl.addWidget(dot)
+        fl.addWidget(conn)
         fl.addWidget(note)
-        fl.addWidget(self.status_dest)
         fl.addStretch(1)
         fl.addWidget(self.lbl_speed)
         fl.addSpacing(14)
@@ -243,8 +292,10 @@ class GrabItWindow(QMainWindow):
         if key not in self.pages:
             return
         self.stack.setCurrentWidget(self.pages[key])
+        t = theme.THEMES[theme.current()]
         for k, b in self.nav_btns.items():
             b.setObjectName("sideActive" if k == key else "side")
+            b.setIcon(_line_icon(k, t["accent_text"] if k == key else t["text_2"]))
             b.style().unpolish(b)
             b.style().polish(b)
 

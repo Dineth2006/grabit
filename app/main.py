@@ -26,6 +26,8 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("GrabIt")
+    from .fonts import register as _register_fonts
+    _register_fonts()
 
     st = settings.load()
     dest = Path(os.environ.get("GRABIT_DEST", str(st["dest"])))
