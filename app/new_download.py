@@ -3,6 +3,7 @@ thread/speed options, and batch mode. Matches the v1.0 mockup.
 """
 from __future__ import annotations
 
+import time
 import threading
 from urllib.parse import urlparse, unquote
 
@@ -240,8 +241,27 @@ class NewDownloadDialog(QDialog):
                          (10, "10 MB/s"), (25, "25 MB/s"), (50, "50 MB/s")):
             self.limit.addItem(label, m)
         col2.addWidget(self.limit)
+        col3 = QVBoxLayout()
+        col3.addWidget(QLabel("Start time"))
+        self.start_when = QComboBox()
+        self.start_when.addItem("Now", 0)
+        tnow = time.localtime()
+        now = time.time()
+        self.start_when.addItem("In 15 minutes", now + 900)
+        self.start_when.addItem("In 1 hour", now + 3600)
+        self.start_when.addItem("In 6 hours", now + 6 * 3600)
+        tonight_h, tonight_m = (20, 0)
+        if tnow.tm_hour > tonight_h or \
+                (tnow.tm_hour == tonight_h and tnow.tm_min >= tonight_m):
+            tonight_h += 24  # tonight already passed -> tomorrow
+        self.start_when.addItem(
+            f"Tonight {tonight_h % 24:02d}:{tonight_m:02d}",
+            now + ((tonight_h - tnow.tm_hour) * 3600
+                   + (tonight_m - tnow.tm_min) * 60))
+        col3.addWidget(self.start_when)
         tl.addLayout(col1, 1)
         tl.addLayout(col2, 1)
+        tl.addLayout(col3, 1)
         root.addLayout(tl)
 
         self.note = QLabel("")
@@ -357,11 +377,13 @@ class NewDownloadDialog(QDialog):
             self.quality = self.qual.currentData()
         self.seg_count = self.threads.currentData()
         self.speed_limit = self.limit.currentData()
+        self.start_at = float(self.start_when.currentData() or 0)
         self.dest_dir = self.save_to.text().strip() or str(self.win.mgr.dest_dir)
         for u in urls:
             self.win.add_url(u, quality=self.quality, dest_dir=self.dest_dir,
                              seg_count=self.seg_count if not looks_like_media(u) else 0,
-                             speed_limit=self.speed_limit)
+                             speed_limit=self.speed_limit,
+                             start_at=self.start_at)
         self.accept()
 
     def start(self) -> None:

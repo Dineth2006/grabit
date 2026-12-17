@@ -152,9 +152,11 @@ class GrabItWindow(QMainWindow):
         from .completed_page import CompletedPage
         from .downloads_page import DownloadsPage
         from .files_page import FilesPage
+        from .scheduled_page import ScheduledPage
         self.set_page("downloads", DownloadsPage(self, self.mgr))
         self.set_page("completed", CompletedPage(self, self.mgr))
         self.set_page("files", FilesPage(self, self.mgr))
+        self.set_page("scheduled", ScheduledPage(self, self.mgr))
         self.navigate("downloads")
 
         from PySide6.QtGui import QKeySequence, QShortcut
@@ -342,7 +344,7 @@ class GrabItWindow(QMainWindow):
 
     def add_url(self, url: str, quality: str = "best", filename: str = "",
                 referer: str = "", dest_dir: str = "", seg_count: int = 0,
-                speed_limit: float = 0):
+                speed_limit: float = 0, start_at: float = 0):
         url = (url or "").strip()
         if not url.startswith(("http://", "https://")):
             return None
@@ -353,6 +355,8 @@ class GrabItWindow(QMainWindow):
             meta["seg_count"] = int(seg_count)
         if speed_limit:
             meta["speed_limit"] = int(float(speed_limit) * 1024 * 1024)
+        if start_at:
+            meta["start_at"] = float(start_at)
         dest = dest_dir or str(self.mgr.dest_dir)
         if looks_like_media(url):
             return self.media.add(url, quality=quality or "best",

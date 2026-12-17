@@ -188,6 +188,12 @@ class DownloadManager:
         with self._mu:
             return sorted(self._items.values(), key=lambda d: -d.created)
 
+    def start_now(self, id_: str) -> None:
+        """Release a scheduled job: its waiting thread wakes within 0.5 s."""
+        dl = self.get(id_)
+        if dl is not None and not dl.is_media:
+            dl.meta["start_at"] = 0
+
     def pause(self, id_: str) -> None:
         dl = self.get(id_)
         if dl and dl.state == State.RUNNING and not dl.is_media:
@@ -341,7 +347,21 @@ class DownloadManager:
             dl.seg_pos[idx] = end
         sess.close()
 
+    def _wait_until(self, dl: Download) -> bool:
+        """Sleep until a scheduled start time; False if cancelled meanwhile.
+        start_at is re-read every pass so start_now() releases it live."""
+        while True:
+            start_at = float(dl.meta.get("start_at", 0) or 0)
+            if dl._stop.is_set():
+                return False
+            if start_at <= 0 or time.time() >= start_at:
+                return True
+            dl.state = State.PENDING
+            time.sleep(min(0.5, max(0.1, start_at - time.time())))
+
     def _run(self, dl: Download) -> None:
+        if not self._wait_until(dl):
+            return
         if not self._acquire_slot(dl):
             return
         sess = requests.Session()
@@ -435,6 +455,13 @@ class DownloadManager:
                 return
 
             # ---- finalize ----
+            # A server that answers 200 (ignoring Range) makes the worker
+            # rewrite from its segment start, which can overgrow the part
+            # file past total. Trim it so the final file is exactly total.
+            if total and dl.part_path is not None \
+                    and dl.part_path.stat().st_size > total:
+                with open(dl.part_path, "r+b") as f:
+                    f.truncate(total)
             final = unique_path(dl.path)
             os.replace(dl.part_path, final)
             dl.filename = final.name
