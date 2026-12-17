@@ -151,8 +151,10 @@ class GrabItWindow(QMainWindow):
         self.navigate("downloads")
         from .completed_page import CompletedPage
         from .downloads_page import DownloadsPage
+        from .files_page import FilesPage
         self.set_page("downloads", DownloadsPage(self, self.mgr))
         self.set_page("completed", CompletedPage(self, self.mgr))
+        self.set_page("files", FilesPage(self, self.mgr))
         self.navigate("downloads")
 
         from PySide6.QtGui import QKeySequence, QShortcut
@@ -392,6 +394,12 @@ class GrabItWindow(QMainWindow):
             b.setIcon(_line_icon(k, t["text_2"]))
             b.style().unpolish(b)
             b.style().polish(b)
+
+    def files_rescan(self) -> None:
+        """Force a re-scan of the All files page (after disk deletes)."""
+        page = self.pages.get("files")
+        if page is not None and hasattr(page, "rescan"):
+            page.rescan()
 
     def _focus_search(self) -> None:
         page = self.stack.currentWidget()
