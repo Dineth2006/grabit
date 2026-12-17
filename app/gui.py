@@ -115,6 +115,7 @@ class GrabItWindow(QMainWindow):
         self.api = api
         self.settings = settings.load()
         self._tray = None
+        self._transfer = None
 
         theme.apply(QApplication.instance(),
                     theme.resolve(self.settings.get("theme", "system")))
@@ -369,6 +370,28 @@ class GrabItWindow(QMainWindow):
             (self.media if dl.is_media else self.mgr).cancel(dl.id)
         else:
             getattr(self.mgr, action)(dl.id)  # pause/resume guard media inside
+
+    def open_transfer(self, dl_id: str) -> None:
+        """Open (or reuse) the per-job Transfer details page."""
+        from .transfer_page import TransferPage
+        page = self._transfer
+        if page is not None and page.dl_id != dl_id:
+            self.stack.removeWidget(page)
+            self.pages.pop("transfer", None)
+            page.deleteLater()
+            page = None
+        if page is None:
+            page = TransferPage(self, dl_id)
+            self._transfer = page
+            self.pages["transfer"] = page
+            self.stack.addWidget(page)
+        self.stack.setCurrentWidget(page)
+        t = theme.THEMES[theme.current()]
+        for k, b in self.nav_btns.items():  # no sidebar highlight off-nav
+            b.setObjectName("side")
+            b.setIcon(_line_icon(k, t["text_2"]))
+            b.style().unpolish(b)
+            b.style().polish(b)
 
     def _focus_search(self) -> None:
         page = self.stack.currentWidget()

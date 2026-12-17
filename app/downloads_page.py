@@ -116,6 +116,10 @@ class Row(QFrame):
         self._dl = dl
         self.update(dl)
 
+    def mouseDoubleClickEvent(self, ev) -> None:
+        self.win.open_transfer(self._dl.id)
+        ev.accept()
+
     def _act(self, dl) -> None:
         st = dl.state.value
         if st == "running":

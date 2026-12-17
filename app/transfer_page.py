@@ -227,13 +227,13 @@ class TransferPage(QWidget):
         ta.addWidget(self.ta_sub)
         self.grid = QHBoxLayout()
         self.grid.setSpacing(10)
+        for i in range(16):
+            self._tiles.append(ThreadTile(i + 1))
         for i in range(8):
             col = QVBoxLayout()
             col.setSpacing(10)
-            self._tiles.append(ThreadTile(i * 2 + 1))
-            self._tiles.append(ThreadTile(i * 2 + 2))
-            col.addWidget(self._tiles[-2])
-            col.addWidget(self._tiles[-1])
+            col.addWidget(self._tiles[i])      # seg i   -> top row  (01..08)
+            col.addWidget(self._tiles[i + 8])  # seg i+8 -> bottom   (09..16)
             self.grid.addLayout(col)
         ta.addLayout(self.grid)
         root.addLayout(ta)
