@@ -3,7 +3,7 @@
 ; Run build.bat FIRST so dist\GrabIt exists.
 
 #define MyAppName "GrabIt"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "GrabIt"
 #define MyAppExeName "GrabIt.exe"
 ; Folder that contains the browser extension (loaded in chrome://extensions)

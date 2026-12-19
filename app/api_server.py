@@ -16,6 +16,8 @@ from urllib.parse import parse_qs, urlparse
 
 import requests
 
+from .version import __version__
+
 BASE_PORT = 8787
 PORT_SPAN = 10
 USER_DATA = Path(os.environ.get("GRABIT_DATA",
@@ -202,7 +204,8 @@ def _make_handler(api: ApiServer):
                 return
             p = urlparse(self.path).path
             if p == "/":
-                self._json({"ok": True, "name": "grabit", "version": "0.1.0"})
+                self._json({"ok": True, "name": "grabit",
+                            "version": __version__})
             elif p == "/api/health":
                 self._json({"ok": True})
             elif p == "/api/list":
