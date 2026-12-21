@@ -28,6 +28,7 @@ Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern dynamic windows11 includetitlebar
 WizardSmallImageFile=assets\grabit.png
+WizardSmallImageFileDynamicDark=assets\grabit.png
 WizardImageFile=assets\grabit.png
 WizardImageBackColor=$F8F6F5
 WizardImageBackColorDynamicDark=$231D1B
@@ -116,12 +117,25 @@ begin
   Description.Caption := Detail;
 end;
 
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  { Measure the current caption after Inno has assigned the page text. }
+  with WizardForm.PageNameLabel do begin
+    AdjustHeight;
+    WizardForm.PageDescriptionLabel.Top := Top + Height + ScaleY(3);
+  end;
+end;
+
 procedure InitializeWizard;
 var
   Page: TWizardPage;
 begin
-  WizardForm.PageNameLabel.Font.Name := 'Segoe UI Semibold';
-  WizardForm.PageNameLabel.Font.Size := 13;
+  with WizardForm.PageNameLabel do begin
+    Font.Name := 'Segoe UI Semibold';
+    Font.Size := 13;
+    WizardForm.PageDescriptionLabel.Left := Left;
+    WizardForm.PageDescriptionLabel.Top := Top + Height + ScaleY(2);
+  end;
   WizardForm.FinishedHeadingLabel.Font.Name := 'Segoe UI Semibold';
   Page := CreateCustomPage(wpWelcome, 'Welcome to GrabIt', 'Version {#MyAppVersion}   /   Windows');
   AddFeature(Page, 10, '01', 'Desktop download manager', 'Queue files, schedule transfers and follow each connection.');
