@@ -13,24 +13,32 @@ RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_NAME = "GrabIt"
 
 
-def load() -> dict:
-    defaults = {
+def defaults() -> dict:
+    return {
         "dest": str(Path.home() / "Downloads" / "GrabIt"),
+        "threads": 16, "slots": 5, "limit": 0, "resume": True,
+        "updates": True, "notifications": True, "finish": "Do nothing", "delay": 0,
         "autostart": False,      # run as background service at login
         "start_minimized": False,  # start hidden in the tray
         "theme": "system",        # "dark" | "light" | "system"
     }
+
+
+def load() -> dict:
+    defaults_dict = defaults()
     try:
         data = json.loads(SETTINGS_FILE.read_text())
-        defaults.update({k: v for k, v in data.items() if k in defaults})
+        defaults_dict.update({k: v for k, v in data.items() if k in defaults_dict})
     except (OSError, json.JSONDecodeError):
         pass
-    return defaults
+    return defaults_dict
 
 
 def save(settings: dict) -> None:
     USER_DATA.mkdir(parents=True, exist_ok=True)
-    SETTINGS_FILE.write_text(json.dumps(settings, indent=2))
+    temp = SETTINGS_FILE.with_suffix(".tmp")
+    temp.write_text(json.dumps(settings, indent=2))
+    temp.replace(SETTINGS_FILE)
 
 
 # ---------- Windows autostart ("service mode") ----------

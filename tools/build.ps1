@@ -1,0 +1,41 @@
+param([string]$Python = ".\.venv\Scripts\python.exe")
+$ErrorActionPreference = "Stop"
+Set-Location "$PSScriptRoot\.."
+
+function Invoke-PythonStep {
+    & $Python -B @args
+    if ($LASTEXITCODE) { throw "Failed Python build step: $args" }
+}
+
+function Set-GrabItPublisherSignature([string]$File) {
+    if (!$env:GRABIT_CERT_THUMBPRINT) { return }
+    if (!$env:GRABIT_TIMESTAMP_URL) { throw 'Configure the certificate provider timestamp URL.' }
+    $certificate = Get-Item -LiteralPath "Cert:\CurrentUser\My\$env:GRABIT_CERT_THUMBPRINT"
+    $result = Set-AuthenticodeSignature -FilePath $File -Certificate $certificate -HashAlgorithm SHA256 -TimestampServer $env:GRABIT_TIMESTAMP_URL
+    if ($result.Status -ne 'Valid') { throw $result.StatusMessage }
+}
+
+$version = Invoke-PythonStep -c "from app.version import __version__;print(__version__)"
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid desktop version' }
+if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+    throw "Version must match release tag v$version"
+}
+$compiler = @(
+    "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+    "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+    (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source
+) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+if (!$compiler) { throw 'Install Inno Setup 6.7 or newer first.' }
+foreach ($file in (Get-ChildItem extension/*.js,app/ui/*.js)) {
+    & node --check $file.FullName
+    if ($LASTEXITCODE) { throw "Syntax check failed for $file" }
+}
+Invoke-PythonStep -m unittest discover -s tests -v
+Invoke-PythonStep -m tools.release package
+Invoke-PythonStep -m PyInstaller --noconfirm --distpath build/release/dist --workpath build/release/work GrabIt.spec
+Set-GrabItPublisherSignature "build/release/dist/GrabIt/GrabIt.exe"
+& $compiler /Qp "/DMyAppVersion=$version" installer.iss
+if ($LASTEXITCODE) { throw 'Installer compilation failed.' }
+Set-GrabItPublisherSignature "output/$version/GrabIt-Setup-$version.exe"
+Write-Host "Built output\$version. Sign the final files before release."
+

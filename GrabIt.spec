@@ -10,7 +10,7 @@ a = Analysis(
     ['entry.py'],
     pathex=[],
     binaries=_ff_bins,
-    datas=[('app', 'app')] + _ff_datas,
+    datas=[('app/ui', 'app/ui'), ('app/fonts', 'app/fonts'), ('assets/grabit.ico', 'assets')] + _ff_datas,
     hiddenimports=_ff_hi,
     hookspath=[],
     hooksconfig={},

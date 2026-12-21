@@ -1,12 +1,13 @@
 """Core download engine: segmented HTTP downloads with pause/resume."""
 from __future__ import annotations
 
+import json
 import os
 import re
 import threading
 import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -15,10 +16,11 @@ from urllib.parse import urlparse, unquote
 
 import requests
 
-CHUNK = 256 * 1024  # 256 KB read chunks
+CHUNK = 64 * 1024
 MIN_SEGMENT = 1 * 1024 * 1024  # only segment if file >= 1 MB
 MAX_SEGMENTS = 16
-PROGRESS_HZ = 5.0  # progress callback rate per download
+MAX_CONNECTIONS = 64
+
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
@@ -26,7 +28,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 
 def headers_for(dl: Download, extra: dict | None = None) -> dict:
     """Browser-like headers; adds Referer when the caller supplied one."""
-    h = {"User-Agent": UA, "Accept": "*/*", "Accept-Language": "en-US,en;q=0.9"}
+    h = {"User-Agent": UA, "Accept": "*/*", "Accept-Encoding": "identity", "Accept-Language": "en-US,en;q=0.9"}
     ref = dl.meta.get("referer")
     if ref:
         h["Referer"] = ref
@@ -66,9 +68,10 @@ class Download:
     part_path: Optional[Path] = None
     # internal
     _stop: threading.Event = field(default_factory=threading.Event)
-    _pause: threading.Event = field(default_factory=threading.Event, repr=False)
+    _next_read: float = 0
+    _connections: int = 0
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
-    _executor: Optional[ThreadPoolExecutor] = field(default=None, repr=False)
+
 
     @property
     def path(self) -> Path:
@@ -97,9 +100,16 @@ class Download:
             "state": self.state.value,
             "error": self.error,
             "segments": self.seg_used,
+            "connections": self._connections,
             "progress": round(self.progress, 4),
             "speed_history": list(self.speed_history[-60:]),
             "seg_pos": list(self.seg_pos),
+            "bounds": list(self.seg_bounds),
+            "ranges": self.meta.get("ranges"),
+            "start_at": self.meta.get("start_at", 0),
+            "limit": self.meta.get("speed_limit", 0),
+            "threads": self.meta.get("seg_count", 1),
+            "protocol": self.meta.get("protocol", ""),
             "created": self.created,
             "finished_at": self.finished_at,
             "file": self.meta.get("file", ""),
@@ -132,384 +142,319 @@ def unique_path(dest: Path) -> Path:
         i += 1
 
 
-class DownloadManager:
-    """Owns all active downloads; thread-safe public API."""
+def safe_name(name):
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")[:220]
+    if re.match(r"^(con|nul|prn|aux|com\d|lpt\d)(\.|$)", name, re.I):
+        name = "_" + name
+    return name or "download.bin"
 
-    def __init__(self, dest_dir: str = "downloads", max_seg: int = 16,
-                 slot_limit: int = 5,
-                 on_update: Optional[Callable[[Download], None]] = None):
+
+class DownloadManager:
+    """One queue for scheduled, HTTP and media jobs. Only running jobs own slots."""
+
+    def __init__(self, dest_dir="downloads", max_seg=16, slot_limit=5,
+                 on_update=None, history=None, limit=0):
         self.dest_dir = Path(dest_dir)
         self.dest_dir.mkdir(parents=True, exist_ok=True)
         self.max_seg = max_seg
-        self.slot_limit = max(1, slot_limit)
-        self._in_use = 0  # slots held by queued/running/paused _run threads
-        self._slot_cond = threading.Condition()
+        self.slot_limit = slot_limit
+        self.limit = limit
         self.on_update = on_update
-        self._items: dict[str, Download] = {}
-        self._lim: dict[str, tuple[float, float]] = {}  # id -> (t, tokens)
-        self._mu = threading.Lock()
-        self._spd: dict[str, tuple[float, int]] = {}
-        self._last_notify: dict[str, float] = {}
+        self.history = history
+        self.media_worker = None
+        self._items = {}
+        self._active = set()
+        self._connections = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        self._mu = threading.RLock()
+        self._saving = threading.Lock()
+        self._saved = None
+        self._closing = False
+        self._timer = None
 
-    # ---------- public API ----------
-
-    def add(self, url: str, filename: str = "", dest_dir: str = "",
-            kind: str = "file", meta: dict | None = None) -> Download:
-        dl = Download(
-            id=uuid.uuid4().hex[:12],
-            url=url,
-            filename=filename or guess_filename(url),
-            dest_dir=str(Path(dest_dir) or self.dest_dir),
-            kind=kind,
-            meta=dict(meta or {}),
-        )
+    def add(self, url, filename="", dest_dir="", kind="file", meta=None):
+        dl = Download(uuid.uuid4().hex[:12], url, safe_name(filename or guess_filename(url)),
+                      str(Path(dest_dir or self.dest_dir).absolute()), kind, meta=dict(meta or {}))
         dl.meta.setdefault("_user_name", bool(filename))
-        if dl.kind == "media":
-            # yt-dlp jobs run by ytdlp.py; engine only tracks them
-            dl.state = State.RUNNING
-            with self._mu:
-                self._items[dl.id] = dl
-            return dl
-
-        dl.part_path = Path(dl.dest_dir) / (dl.filename + ".part")
-        dl._pause.set()
-        t = threading.Thread(target=self._run, args=(dl,), daemon=True)
-        dl.state = State.PENDING  # becomes RUNNING once a slot is acquired
+        dl.meta.setdefault("seg_count", self.max_seg)
+        dl.meta.setdefault("speed_limit", self.limit)
+        dl.part_path = Path(dl.dest_dir) / (dl.id + ".part")
         with self._mu:
             self._items[dl.id] = dl
-        t.start()
+        self.dispatch()
         return dl
 
-    def get(self, id_: str) -> Optional[Download]:
+    def get(self, id_):
         with self._mu:
             return self._items.get(id_)
 
-    def list(self) -> list[Download]:
+    def list(self):
         with self._mu:
             return sorted(self._items.values(), key=lambda d: -d.created)
 
-    def start_now(self, id_: str) -> None:
-        """Release a scheduled job: its waiting thread wakes within 0.5 s."""
-        dl = self.get(id_)
-        if dl is not None and not dl.is_media:
-            dl.meta["start_at"] = 0
-
-    def pause(self, id_: str) -> None:
-        dl = self.get(id_)
-        if dl and dl.state == State.RUNNING and not dl.is_media:
-            dl.state = State.PAUSED
-            dl._pause.clear()
-
-    def resume(self, id_: str) -> None:
-        # The original _run thread is still alive, blocked on _pause —
-        # waking it continues the download in place (no second thread).
-        dl = self.get(id_)
-        if dl and dl.state == State.PAUSED and not dl.is_media:
-            dl._pause.set()
-            dl.state = State.RUNNING
-
-    def cancel(self, id_: str, delete_part: bool = True) -> None:
-        dl = self.get(id_)
-        if not dl:
-            return
-        dl._stop.set()
-        dl._pause.set()  # unblock any paused workers
-        if delete_part and dl.part_path and dl.part_path.exists():
-            try:
-                dl.part_path.unlink()
-            except OSError:
-                pass
-        dl.state = State.CANCELLED
-        dl.speed = 0.0
-        self._notify(dl)
-
-    def remove(self, id_: str) -> None:
-        with self._mu:
-            dl = self._items.pop(id_, None)
-        if dl is not None and not dl.is_media:
-            dl._stop.set()  # stop any queued/running worker thread
-
-    # ---------- global concurrency slots ----------
-
     @property
-    def slots_in_use(self) -> int:
-        with self._slot_cond:
-            return self._in_use
+    def slots_in_use(self):
+        with self._mu:
+            return len(self._active)
 
-    def _acquire_slot(self, dl: Download) -> bool:
-        """Block until a slot frees; False if the job was cancelled."""
-        with self._slot_cond:
-            while self._in_use >= self.slot_limit:
-                if dl._stop.is_set():
-                    return False
-                dl.state = State.PENDING
-                dl.speed = 0.0
-                self._emit(dl)
-                self._slot_cond.wait(0.5)
-            if dl._stop.is_set():
-                return False
-            self._in_use += 1
-            dl.state = State.RUNNING
-            dl.speed = 0.0
-            self._emit(dl)
-            return True
-
-    def _release_slot(self) -> None:
-        with self._slot_cond:
-            self._in_use = max(0, self._in_use - 1)
-            self._slot_cond.notify_all()
-
-    # ---------- engine internals ----------
-
-    def _emit(self, dl: Download) -> None:
-        if self.on_update:
-            self.on_update(dl)
-
-    def _notify(self, dl: Download) -> None:
-        dl.speed_history.append(dl.speed)
-        if len(dl.speed_history) > 60:
-            del dl.speed_history[:-60]
-        self._emit(dl)
-
-    def _throttle(self, dl: Download, nbytes: int) -> None:
-        """Token-bucket pace control for per-job speed limits (bytes/s; 0 = off)."""
-        limit = dl.meta.get("speed_limit", 0)
-        if not limit:
-            return
-        now = time.time()
-        t, tokens = self._lim.get(dl.id, (now, 0.0))
-        tokens = min(float(limit), tokens + (now - t) * float(limit))
-        deficit = nbytes - tokens
-        if deficit > 0:
-            time.sleep(deficit / float(limit))
-            now = time.time()
-        self._lim[dl.id] = (now, max(0.0, tokens - nbytes))
-
-    def _worker_range(self, dl: Download, start: int, end: int, out_f,
-                      done_counter: list, idx: int = 0) -> None:
-        """Download bytes [start, end) of dl.url into the shared part file."""
-        sess = requests.Session()
-        pos = start
-        t_last = time.time()
-        range_hdr = f"bytes={start}-{end - 1}"
-        while pos < end:
-            if dl._stop.is_set():
+    def dispatch(self):
+        with self._mu:
+            if self._closing:
                 return
-            dl._pause.wait()
-            if dl._stop.is_set():
-                return
-            try:
-                resp = sess.get(dl.url,
-                                headers=headers_for(dl,
-                                                    {"Range": range_hdr} if range_hdr else {}),
-                                stream=True,
-                                timeout=(15, 60),
-                                verify=dl.meta.get("verify", True))
-            except requests.RequestException as e:
-                raise RuntimeError(f"network error: {e}") from e
-            if resp.status_code == 416:  # range not satisfiable -> done
-                return
-            if resp.status_code not in (200, 206):
-                raise RuntimeError(f"HTTP {resp.status_code}")
-            if resp.status_code == 200:  # server ignored range
-                pos = start
-                range_hdr = ""
-            for chunk in resp.iter_content(CHUNK):
-                if not chunk:
+            if self._timer:
+                self._timer.cancel()
+                self._timer = None
+            next_at = None
+            for dl in self._items.values():
+                if len(self._active) >= self.slot_limit:
+                    break
+                if dl.state != State.PENDING or dl.id in self._active:
                     continue
-                if dl._stop.is_set():
-                    return
-                dl._pause.wait()
-                with dl._lock:
-                    out_f.seek(pos)
-                    out_f.write(chunk)
-                pos += len(chunk)
-                self._throttle(dl, len(chunk))
-                with done_counter[0]:
-                    done_counter[1] += len(chunk)
-                    dl.done = done_counter[1]
-                now = time.time()
-                if now - t_last >= 0.5:
-                    t0, b0 = self._spd.get(dl.id, (now, done_counter[1]))
-                    if now - t0 > 0:
-                        dl.speed = 0.7 * dl.speed + 0.3 * ((done_counter[1] - b0) / (now - t0))
-                    self._spd[dl.id] = (now, done_counter[1])
-                    t_last = now
-                    if idx < len(dl.seg_pos):
-                        dl.seg_pos[idx] = pos
-                    if now - self._last_notify.get(dl.id, 0.0) >= 1.0:
-                        self._last_notify[dl.id] = now
-                        self._notify(dl)
-            if pos >= end:
-                break
-            range_hdr = f"bytes={pos}-{end - 1}"
-        if idx < len(dl.seg_pos):
-            dl.seg_pos[idx] = end
-        sess.close()
+                start = dl.meta.get("start_at", 0)
+                if start > time.time():
+                    next_at = min(start, next_at or start)
+                    continue
+                dl.meta["start_at"] = 0
+                dl._stop.clear()
+                dl._next_read = 0
+                dl.state = State.RUNNING
+                dl.error = ""
+                self._active.add(dl.id)
+                threading.Thread(target=self._run, args=(dl,), daemon=True).start()
+            if next_at:
+                self._timer = threading.Timer(max(.01, next_at - time.time()), self.dispatch)
+                self._timer.daemon = True
+                self._timer.start()
 
-    def _wait_until(self, dl: Download) -> bool:
-        """Sleep until a scheduled start time; False if cancelled meanwhile.
-        start_at is re-read every pass so start_now() releases it live."""
-        while True:
-            start_at = float(dl.meta.get("start_at", 0) or 0)
-            if dl._stop.is_set():
-                return False
-            if start_at <= 0 or time.time() >= start_at:
-                return True
-            dl.state = State.PENDING
-            time.sleep(min(0.5, max(0.1, start_at - time.time())))
+    def start_now(self, id_):
+        with self._mu:
+            dl = self.get(id_)
+            if dl:
+                dl.meta["start_at"] = 0
+                self.dispatch()
 
-    def _run(self, dl: Download) -> None:
-        if not self._wait_until(dl):
+    def pause(self, id_):
+        with self._mu:
+            dl = self.get(id_)
+            if dl and not dl.is_media and dl.state in (State.PENDING, State.RUNNING):
+                dl.state = State.PAUSED
+                dl.speed = 0
+                dl._stop.set()
+
+    def resume(self, id_):
+        with self._mu:
+            dl = self.get(id_)
+            if dl and dl.state in (State.PAUSED, State.ERROR, State.CANCELLED):
+                dl.state = State.PENDING
+                self.dispatch()
+
+    def cancel(self, id_, delete_part=True):
+        with self._mu:
+            dl = self.get(id_)
+            if not dl or dl.state == State.FINISHED:
+                return
+            dl._stop.set()
+            dl.state = State.CANCELLED
+            dl.speed = 0
+            dl.meta["cleanup"] = delete_part
+            if id_ not in self._active and delete_part:
+                dl.part_path.unlink(missing_ok=True)
+
+    def remove(self, id_):
+        with self._mu:
+            self.cancel(id_)
+            self._items.pop(id_, None)
+            self.dispatch()
+
+    def checkpoint(self):
+        if not self.history:
             return
-        if not self._acquire_slot(dl):
+        with self._saving:
+            records = []
+            for d in reversed(self.list()):
+                with d._lock:
+                    row = {k: v for k, v in vars(d).items()
+                           if not k.startswith("_") and k not in ("part_path", "speed", "speed_history")}
+                    row["meta"] = dict(d.meta)
+                    records.append(row)
+            payload = json.dumps(records)
+            if payload == self._saved:
+                return
+            self.history.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.history.with_suffix(".tmp")
+            tmp.write_text(payload, encoding="utf8")
+            tmp.replace(self.history)
+            self._saved = payload
+
+    def restore(self, resume=True):
+        if not self.history or not self.history.exists():
             return
-        sess = requests.Session()
         try:
-            # ---- probe: size + range support (HEAD, fallback GET) ----
-            probe = None
-            try:
-                probe = sess.head(dl.url, headers=headers_for(dl),
-                                  allow_redirects=True, timeout=20,
-                                  verify=dl.meta.get("verify", True))
-            except requests.RequestException:
-                probe = None
-            if probe is None or probe.status_code >= 400:
-                if probe is not None:
-                    probe.close()
-                probe = sess.get(dl.url, headers=headers_for(dl), stream=True,
-                                 timeout=20,
-                                 verify=dl.meta.get("verify", True))
-                if probe.status_code >= 400:
-                    code = probe.status_code
-                    probe.close()
-                    raise RuntimeError(f"HTTP {code}")
-            head = probe
-            if not dl.meta.get("_user_name"):
-                # let Content-Disposition win over the URL-path guess
-                dl.filename = guess_filename(dl.url, dict(head.headers))
-            total = int(head.headers.get("Content-Length") or 0)
-            ranges_ok = head.headers.get("Accept-Ranges", "") == "bytes"
-            head.close()  # headers captured; fresh request below
-            dl.total_size = total
-
-            # ---- resume from existing part file ----
-            done = 0
-            if dl.part_path and dl.part_path.exists():
-                done = dl.part_path.stat().st_size
-                if total and done >= total:
-                    done = 0
-                    dl.part_path.unlink()
-            dl.done = done
-
-            # ---- segment plan ----
-            remaining = max(0, total - done) if total else 0
-            segs: list[tuple[int, int]] = []
-            if total and ranges_ok and remaining >= MIN_SEGMENT:
-                n = max(1, min(self.max_seg, remaining // MIN_SEGMENT))
-                hint = dl.meta.get("seg_count")
-                if hint:
-                    n = max(1, min(n, int(hint)))
-                size = remaining // n
-                for i in range(n):
-                    s = done + i * size
-                    e = done + (i + 1) * size if i < n - 1 else total
-                    if s < e:
-                        segs.append((s, e))
-            else:
-                # single stream (no size or no range support): plain GET from offset
-                if done:
-                    segs.append((done, 0))  # marker: resume offset, open-ended
-                else:
-                    segs.append((0, 0))
-
-            dl.state = State.RUNNING
-            dl.seg_used = len(segs)
-            dl.seg_pos = [s for s, _ in segs]
-            dl.seg_bounds = [(s, e) for s, e in segs]
-            self._notify(dl)
-
-            # ---- download ----
-            done_counter: list = [dl._lock, done]
-            if len(segs) > 1:
-                if not dl.part_path.exists() and total:
-                    with open(dl.part_path, "wb") as f:
-                        f.truncate(total)  # sparse; workers write in place
-                with open(dl.part_path, "r+b") as out_f:
-                    with ThreadPoolExecutor(max_workers=len(segs)) as ex:
-                        futures = [ex.submit(self._worker_range, dl, s, e,
-                                             out_f, done_counter, i)
-                                   for i, (s, e) in enumerate(segs)]
-                        for f in futures:
-                            f.result()  # raise first error
-            else:
-                s, _ = segs[0]
-                headers = {"Range": f"bytes={s}-"} if s else {}
-                mode = "r+b" if (dl.part_path and dl.part_path.exists()) else "wb"
-                with open(dl.part_path, mode) as out_f:
-                    if s:
-                        out_f.seek(s)
-                    self._worker_stream(dl, s, out_f, done_counter, headers)
-
-            if dl._stop.is_set():
-                return
-
-            # ---- finalize ----
-            # A server that answers 200 (ignoring Range) makes the worker
-            # rewrite from its segment start, which can overgrow the part
-            # file past total. Trim it so the final file is exactly total.
-            if total and dl.part_path is not None \
-                    and dl.part_path.stat().st_size > total:
-                with open(dl.part_path, "r+b") as f:
-                    f.truncate(total)
-            final = unique_path(dl.path)
-            os.replace(dl.part_path, final)
-            dl.filename = final.name
-            dl.total_size = final.stat().st_size
-            dl.done = dl.total_size
-            dl.speed = 0.0
-            dl.state = State.FINISHED
-            dl.finished_at = time.time()
-        except RuntimeError as e:
-            self._fail(dl, str(e))
-        except Exception as e:  # noqa: BLE001
-            self._fail(dl, f"{type(e).__name__}: {e}")
-        finally:
-            sess.close()
-            self._release_slot()
-            self._notify(dl)
-
-    def _worker_stream(self, dl: Download, offset: int, out_f,
-                       done_counter: list, headers: dict) -> None:
-        """Single-connection download (resumable if headers carry a Range)."""
-        t_last = time.time()
-        for chunk in requests.get(dl.url, headers=headers_for(dl, headers),
-                                  stream=True,
-                                  timeout=(15, 120),
-                                  verify=dl.meta.get("verify", True)
-                                  ).iter_content(CHUNK):
-            if not chunk:
+            rows = json.loads(self.history.read_text(encoding="utf8"))
+        except (UnicodeError, json.JSONDecodeError):
+            self.history.rename(unique_path(self.history.with_suffix(".invalid")))
+            return
+        for row in rows:
+            d = Download(**row)
+            d.state = State(d.state)
+            if not re.fullmatch("[0-9a-f]{12}", d.id):
                 continue
-            if dl._stop.is_set():
-                return
-            dl._pause.wait()
-            with dl._lock:
-                out_f.write(chunk)
-            with done_counter[0]:
-                done_counter[1] += len(chunk)
-                dl.done = done_counter[1]
-            now = time.time()
-            if now - t_last >= 0.5:
-                t0, b0 = self._spd.get(dl.id, (now, done_counter[1]))
-                if now - t0 > 0:
-                    dl.speed = 0.7 * dl.speed + 0.3 * ((done_counter[1] - b0) / (now - t0))
-                self._spd[dl.id] = (now, done_counter[1])
-                t_last = now
-                if now - self._last_notify.get(dl.id, 0.0) >= 1.0:
-                    self._last_notify[dl.id] = now
-                    self._notify(dl)
+            d.part_path = Path(d.dest_dir) / (d.id + ".part")
+            if d.state == State.RUNNING or (d.state == State.PENDING and not d.meta.get("start_at")):
+                d.state = State.PENDING if resume else State.PAUSED
+            self._items[d.id] = d
+        self.dispatch()
 
-    def _fail(self, dl: Download, msg: str) -> None:
-        dl.state = State.ERROR
-        dl.error = msg
-        dl.speed = 0.0
+    def shutdown(self):
+        with self._mu:
+            self._closing = True
+            if self._timer:
+                self._timer.cancel()
+            for d in self._items.values():
+                if d.id in self._active:
+                    d._stop.set()
+        self.checkpoint()
+
+    def _run(self, d):
+        try:
+            Path(d.dest_dir).mkdir(parents=True, exist_ok=True)
+            if d.is_media:
+                self.media_worker(d, d.meta.get("quality", "best"))
+            else:
+                self._http(d)
+        except Exception as exc:
+            with self._mu:
+                if not d._stop.is_set():
+                    d.error = str(exc)
+                    d.state = State.ERROR
+        finally:
+            with self._mu:
+                d.speed = 0
+                self._active.discard(d.id)
+                if d.meta.pop("cleanup", False):
+                    d.part_path.unlink(missing_ok=True)
+                self.dispatch()
+            if self.on_update:
+                self.on_update(d)
+
+    def _http(self, d):
+        options = dict(timeout=(10, 25), verify=d.meta.get("verify", True))
+        with requests.head(d.url, headers=headers_for(d), allow_redirects=True, **options) as head:
+            ok = head.status_code == 200
+            total = int(head.headers.get("Content-Length", 0)) if ok else 0
+            ranges = ok and head.headers.get("Accept-Ranges", "").lower() == "bytes" and total > 0
+            validator = head.headers.get("ETag")
+            if not validator or validator.startswith("W/"):
+                validator = head.headers.get("Last-Modified")
+            if ok and not d.meta["_user_name"]:
+                d.filename = safe_name(guess_filename(d.url, head.headers))
+        if d._stop.is_set():
+            return
+        with d._lock:
+            reuse = (ranges and validator and validator == d.meta.get("validator")
+                     and total == d.total_size and d.seg_bounds and d.part_path.exists()
+                     and d.part_path.stat().st_size >= max((p for p, (a, _) in
+                         zip(d.seg_pos, d.seg_bounds) if p > a), default=0))
+            d.meta.update(ranges=ranges, validator=validator)
+            d.total_size = total
+            if not reuse:
+                count = max(1, min(MAX_SEGMENTS, int(d.meta["seg_count"]),
+                                   total // MIN_SEGMENT)) if ranges else 1
+                d.seg_bounds = [(i * total // count, (i+1) * total // count) for i in range(count)]
+                d.seg_pos = [a for a, _ in d.seg_bounds]
+                d.done = 0
+            d.seg_used = len(d.seg_bounds)
+        with open(d.part_path, "r+b" if reuse else "wb", buffering=0) as output:
+            sample = [time.monotonic(), d.done]
+            failed = threading.Event()
+            if d.seg_used == 1:
+                self._segment(d, 0, output, sample, failed, options)
+            else:
+                self._parallel(d, output, sample, failed, options)
+        with self._mu:
+            if d._stop.is_set():
+                return
+            size = d.part_path.stat().st_size
+            if d.done != size or (d.total_size and size != d.total_size):
+                raise ValueError("Incomplete download")
+            final = unique_path(d.path)
+            d.part_path.rename(final)
+            d.filename = final.name
+            d.total_size = size
+            d.finished_at = time.time()
+            d.state = State.FINISHED
+
+    def _parallel(self, d, output, sample, failed, options):
+        with ThreadPoolExecutor(max_workers=d.seg_used) as pool:
+            tasks = [pool.submit(self._segment, d, i, output, sample, failed, options)
+                     for i in range(d.seg_used)]
+            try:
+                for task in as_completed(tasks):
+                    task.result()
+            finally:
+                failed.set()
+
+    def _segment(self, d, i, output, sample, failed, options):
+        if d.seg_bounds[i][1] and d.seg_pos[i] == d.seg_bounds[i][1]:
+            return
+        with self._connections:
+            if failed.is_set() or d._stop.is_set():
+                return
+            with d._lock:
+                d._connections += 1
+            try:
+                self._read_segment(d, i, output, sample, failed, options)
+            finally:
+                with d._lock:
+                    d._connections -= 1
+
+    def _read_segment(self, d, i, output, sample, failed, options):
+        pos = d.seg_pos[i]
+        _, end = d.seg_bounds[i]
+        ranged = d.seg_used > 1 or pos > 0
+        extra = {"Range": f"bytes={pos}-{end-1}"} if ranged else {}
+        if ranged and d.meta["validator"] and not d.meta["validator"].startswith("W/"):
+            extra["If-Range"] = d.meta["validator"]
+        with requests.get(d.url, stream=True, headers=headers_for(d, extra), **options) as r:
+            if r.status_code >= 400:
+                raise ValueError(f"HTTP {r.status_code}")
+            expected = f"bytes {pos}-{end-1}/{d.total_size}"
+            if ranged and (r.status_code != 206 or r.headers.get("Content-Range") != expected):
+                d.meta.update(seg_count=1, validator=None)
+                raise ValueError("Server rejected the requested range. Retry to use one connection.")
+            if not ranged:
+                if r.status_code != 200:
+                    raise ValueError(f"Unexpected HTTP {r.status_code}")
+                if not d.meta["_user_name"] and "Content-Disposition" in r.headers:
+                    d.filename = safe_name(guess_filename(d.url, r.headers))
+                if not end:
+                    end = d.total_size = int(r.headers.get("Content-Length", 0))
+                    d.seg_bounds[i] = (0, end)
+            d.meta["protocol"] = urlparse(r.url).scheme.upper() + " / HTTP " + str(r.raw.version / 10)
+            limit = d.meta["speed_limit"]
+            for chunk in r.iter_content(CHUNK):
+                if d._stop.is_set() or failed.is_set():
+                    return
+                if end and pos + len(chunk) > end:
+                    raise ValueError("Response exceeds requested size")
+                if limit:
+                    with d._lock:
+                        now = time.monotonic()
+                        d._next_read = max(now, d._next_read) + len(chunk) / limit
+                        delay = d._next_read - now
+                    if d._stop.wait(delay):
+                        return
+                with d._lock:
+                    output.seek(pos)
+                    output.write(chunk)
+                    pos += len(chunk)
+                    d.seg_pos[i] = pos
+                    d.done += len(chunk)
+                    now = time.monotonic()
+                    elapsed = now - sample[0]
+                    if elapsed >= .5:
+                        d.speed = (d.done - sample[1]) / elapsed
+                        sample[:] = now, d.done
+                        if self.on_update:
+                            self.on_update(d)
+            if end and pos != end:
+                raise ValueError("Incomplete response")

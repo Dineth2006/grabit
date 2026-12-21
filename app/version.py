@@ -1,6 +1,4 @@
-"""GrabIt version — single source of truth (status bar, About, updater)."""
+"""Release identity shared by the desktop app, installer and updater."""
 
-__version__ = "1.1.0"
-
-# Where the updater looks for releases (user's GitHub repo).
-GITHUB_REPO = "rhbdi/grabit"  # TODO: set real owner/repo when the repo launches
+__version__ = "1.2.0"
+GITHUB_REPO = "Dineth2006/grabit"

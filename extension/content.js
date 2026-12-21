@@ -55,7 +55,11 @@
     pill.id = "gi-pill";
     document.documentElement.appendChild(pill);
     // clamp into viewport
-    const w = 260, h = 44;
+    const current=pill;
+    chrome.storage.local.get("theme").then(({theme})=>{
+      current.dataset.theme=theme||"system";
+    });
+    const w = Math.min(324, innerWidth-16), h = 48;
     x = Math.min(Math.max(8, x - w / 2), window.innerWidth - w - 8);
     y = Math.max(8, y - h - 14);
     if (y < 8) y = Math.min(y + h + 28, window.innerHeight - h - 8);
@@ -69,13 +73,14 @@
     sub.textContent = name.length > 28 ? name.slice(0, 26) + "…" : name;
     pill.appendChild(sub);
 
-    button("⬇ GrabIt", "primary", async () => {
+    button("↓  GrabIt", "primary", async () => {
       label("Sending…");
       pill.classList.add("busy");
       const res = await sendToBackground({
         type: "add", url: p.href, kind: p.kind, filename: p.filename,
         referer: location.href,
       });
+      if (pill !== current) return;
       if (res && res.ok) {
         // IDM-style: once you grab a file here, route future downloads
         // from this site through GrabIt automatically.

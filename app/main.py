@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import os
 import sys
-import time
+import hashlib
+
+from PySide6.QtCore import QTimer
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from pathlib import Path
 
 from PySide6.QtWidgets import QApplication, QMessageBox
@@ -26,14 +29,29 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("GrabIt")
-    from .fonts import register as _register_fonts
-    _register_fonts()
+    # Only one writer may own a profile and its partial files. A second
+    # launch brings the existing window (including a background service) up.
+    app.setQuitOnLastWindowClosed(False)
+    name = "GrabIt-" + hashlib.sha256(str(settings.USER_DATA.resolve()).encode()).hexdigest()[:20]
+    client = QLocalSocket()
+    client.connectToServer(name)
+    if client.waitForConnected(500):
+        if "--service" not in sys.argv:
+            client.write(b"show")
+            client.waitForBytesWritten(500)
+        client.disconnectFromServer()
+        return 0
+    server = QLocalServer()
+    if not server.listen(name):
+        return 1
 
     st = settings.load()
     dest = Path(os.environ.get("GRABIT_DEST", str(st["dest"])))
     dest.mkdir(parents=True, exist_ok=True)
 
-    mgr = DownloadManager(dest_dir=str(dest))
+    mgr = DownloadManager(str(dest), st["threads"], st["slots"],
+                          history=settings.USER_DATA / "downloads.json",
+                          limit=st["limit"] * 1024**2)
     media = MediaManager(dest_dir=str(dest))
     media.set_manager(mgr)
 
@@ -47,24 +65,42 @@ def main() -> int:
             print(f"API server failed: {e}")
         return 1
 
-    if "--service" in sys.argv:
-        # Background service: API + downloaders only, no window.
-        print(f"GrabIt service running - API on port {port}, "
-              f"downloads to {dest}")
-        try:
-            while True:
-                time.sleep(1)
-        except KeyboardInterrupt:
-            pass
-        api.stop()
-        return 0
+    mgr.restore(st["resume"])
+    win = None
+    checkpoint = QTimer()
+    checkpoint.timeout.connect(mgr.checkpoint)
 
-    win = GrabItWindow(mgr, media, api)
-    win.show()
-    print(f"GrabIt running - API on http://127.0.0.1:{port}")
+    def show_window():
+        nonlocal win
+        if win is None:
+            checkpoint.stop()
+            win = GrabItWindow(mgr, media, api)
+        win.restore()
+
+    def received():
+        socket = server.nextPendingConnection()
+
+        def read():
+            if socket.readAll().data() == b"show":
+                show_window()
+            socket.deleteLater()
+
+        socket.readyRead.connect(read)
+        if socket.bytesAvailable():
+            read()
+
+    server.newConnection.connect(received)
+    if "--service" in sys.argv:
+        checkpoint.start(3000)
+    else:
+        win = GrabItWindow(mgr, media, api)
+        if not st["start_minimized"] or not win.tray:
+            win.show()
 
     code = app.exec()
+    server.close()
     api.stop()
+    mgr.shutdown()
     return code
 
 

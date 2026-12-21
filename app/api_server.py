@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlparse
 import requests
 
 from .version import __version__
+from . import settings
 
 BASE_PORT = 8787
 PORT_SPAN = 10
@@ -106,7 +107,7 @@ def probe_url(url: str, referer: str = "") -> dict:
     """Fetch file metadata without downloading: size, Range support,
     content-type, server, filename. Uses engine headers (UA + referer)."""
     from .engine import UA, guess_filename
-    headers = {"User-Agent": UA, "Accept": "*/*",
+    headers = {"User-Agent": UA, "Accept": "*/*", "Accept-Encoding": "identity",
                "Accept-Language": "en-US,en;q=0.9"}
     if referer:
         headers["Referer"] = referer
@@ -209,7 +210,8 @@ def _make_handler(api: ApiServer):
             elif p == "/api/health":
                 self._json({"ok": True})
             elif p == "/api/list":
-                self._json({"ok": True, "downloads": [
+                self._json({"ok": True, "theme": settings.load()["theme"],
+                            "threads": api.mgr.max_seg, "version": __version__, "downloads": [
                     d.to_dict() for d in api.mgr.list()]})
             elif p == "/api/probe":
                 qs = parse_qs(urlparse(self.path).query)

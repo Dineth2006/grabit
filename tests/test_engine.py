@@ -1,0 +1,124 @@
+"""Exercise real HTTP transfers on loopback only."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+from time import monotonic, sleep, time
+import unittest
+
+from app.engine import DownloadManager, State
+
+PAYLOAD = bytes(range(251)) * 9000
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def respond(self, body):
+        if self.path == "/missing":
+            self.send_error(404)
+            return
+        start, end = 0, len(PAYLOAD)-1
+        ranged = self.headers.get("Range") and self.path != "/ignore"
+        if ranged:
+            start, end = map(int, self.headers["Range"][6:].split("-"))
+            self.server.offsets.append(start)
+        self.send_response(206 if ranged else 200)
+        if self.path != "/stream":
+            self.send_header("Accept-Ranges", "bytes")
+        if ranged:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{len(PAYLOAD)}")
+        self.send_header("ETag", '"test"')
+        self.send_header("Content-Length", str(end-start+1))
+        self.end_headers()
+        if body:
+            try:
+                self.wfile.write(PAYLOAD[start:end+1])
+            except OSError:
+                pass
+
+    def do_GET(self):
+        self.respond(True)
+
+    def do_HEAD(self):
+        self.respond(False)
+
+
+class Transfers(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.server.offsets = []
+        cls.url = "http://127.0.0.1:%d/" % cls.server.server_port
+        Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        self.history = self.folder / "jobs.json"
+        self.mgr = DownloadManager(temp.name, history=self.history)
+
+    def wait(self, predicate):
+        end = monotonic()+8
+        while not predicate():
+            self.assertLess(monotonic(), end)
+            sleep(.01)
+
+    def test_destination_collision_and_history(self):
+        items = [self.mgr.add(self.url+"a.bin") for _ in range(2)]
+        self.wait(lambda: not self.mgr.slots_in_use)
+        self.assertNotEqual(items[0].path, items[1].path)
+        self.mgr.shutdown()
+        self.mgr.restore()
+        for d in self.mgr.list():
+            self.assertEqual(d.path.parent, self.folder)
+            self.assertEqual(d.seg_used, 2)
+            self.assertEqual(d.state, State.FINISHED)
+            self.mgr.remove(d.id)
+            self.assertEqual(d.path.read_bytes(), PAYLOAD)
+
+    def test_resume_segments_after_restart(self):
+        d = self.mgr.add(self.url+"file", meta={"speed_limit": 2**20})
+        self.wait(lambda: d.done > 131072)
+        self.mgr.pause(d.id)
+        self.wait(lambda: not self.mgr.slots_in_use)
+        offsets = list(d.seg_pos)
+        self.mgr.shutdown()
+        self.server.offsets.clear()
+        other = DownloadManager(self.folder, history=self.history)
+        other.restore()
+        restored = other.get(d.id)
+        self.assertEqual(restored.state, State.PAUSED)
+        other.resume(d.id)
+        self.wait(lambda: not other.slots_in_use)
+        self.assertEqual(sorted(self.server.offsets), offsets)
+        self.assertEqual(restored.path.read_bytes(), PAYLOAD)
+
+    def test_schedule_slots_and_stream_limit(self):
+        self.mgr.slot_limit = 1
+        later = self.mgr.add(self.url+"later", meta={"start_at": time()+120})
+        start = monotonic()
+        first = self.mgr.add(self.url+"stream", meta={"speed_limit": 2**21})
+        self.mgr.start_now(later.id)
+        self.assertEqual(later.state, State.PENDING)
+        self.wait(lambda: not self.mgr.slots_in_use)
+        self.assertGreaterEqual(monotonic()-start, 1)
+        self.assertEqual(first.path.read_bytes(), PAYLOAD)
+        self.assertEqual(later.path.read_bytes(), PAYLOAD)
+
+    def test_bad_responses_never_finalized(self):
+        for path in ("ignore", "missing"):
+            d = self.mgr.add(self.url+path)
+            self.wait(lambda: not self.mgr.slots_in_use)
+            self.assertEqual(d.state, State.ERROR)
+            self.assertFalse(d.path.exists())
+            self.mgr.remove(d.id)
+            self.assertFalse(d.part_path.exists())
+

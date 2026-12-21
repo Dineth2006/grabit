@@ -1,17 +1,20 @@
 {
   "manifest_version": 3,
   "name": "GrabIt",
-  "version": "0.2.0",
-  "description": "IDM-style download button in the browser — hand any link to the GrabIt app.",
-  "permissions": ["activeTab", "storage", "downloads", "webRequest", "tabs"],
+  "version": "1.2.0",
+  "icons": { "128": "icon.png" },
+  "host_permissions": ["http://127.0.0.1/*"],
+  "description": "Send file and media links to GrabIt and follow downloads from your browser.",
+  "permissions": ["activeTab", "storage", "downloads"],
   "background": { "service_worker": "background.js" },
   "action": {
+    "default_icon": "icon.png",
     "default_popup": "popup.html",
     "default_title": "GrabIt"
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
+      "matches": ["https://*/*", "http://*/*"],
       "js": ["content.js"],
       "css": ["content.css"],
       "run_at": "document_idle"

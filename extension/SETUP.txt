@@ -1,0 +1,15 @@
+Connect GrabIt to Chrome or Edge
+
+1. Start GrabIt on your desktop.
+2. Open chrome://extensions or edge://extensions in your browser.
+3. Enable Developer mode, choose Load unpacked, and select this folder
+   (the folder containing manifest.json).
+4. Pin GrabIt to your toolbar. Open it and check for the green Connected dot.
+
+After a desktop update, return to the extensions page and click Reload on
+GrabIt to use the new bundled files. Keep the installation folder in place.
+
+The extension offers download links to the local GrabIt app. Sending a link
+also enables routing for that site. Remove a site using the x in the popup.
+Route all downloads is optional. Disable or remove the extension from your
+browser before uninstalling GrabIt.

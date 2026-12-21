@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import os
 import shutil
-import threading
 import time
 from pathlib import Path
 from typing import Callable, Optional
@@ -73,6 +72,7 @@ class MediaManager:
         self.dest_dir = Path(dest_dir)
         self.dest_dir.mkdir(parents=True, exist_ok=True)
         self.on_update = on_update
+        self._mgr = None
 
     def _emit(self, dl: Download) -> None:
         if self.on_update:
@@ -80,34 +80,21 @@ class MediaManager:
 
     def add(self, url: str, quality: str = "best", dest_dir: str = "",
             filename: str = "", meta: dict | None = None) -> Download:
-        from .engine import DownloadManager  # avoid circular import at module load
         # caller is expected to pass the manager via set_manager()
         if self._mgr is None:
             raise RuntimeError("MediaManager.set_manager() not called")
-        dl = self._mgr.add(url, filename=filename, dest_dir=dest_dir,
-                           kind="media", meta=meta or {})
-        if not dl.filename or dl.filename == "untitled":
-            dl.filename = f"video-{time.strftime('%H%M%S')}"
-        stop = threading.Event()
-        dl.meta["_stop"] = stop
-        t = threading.Thread(target=self._run, args=(dl, quality), daemon=True)
-        t.start()
-        return dl
+        return self._mgr.add(url, filename=filename, dest_dir=dest_dir,
+                             kind="media", meta={**(meta or {}), "quality": quality})
 
-    def set_manager(self, mgr) -> None:
+    def set_manager(self, mgr):
         self._mgr = mgr
+        mgr.media_worker = self._run
 
     def cancel(self, id_: str) -> None:
-        dl = self._mgr.get(id_) if self._mgr else None
-        if dl and dl.is_media and dl.state in (State.RUNNING, State.PENDING):
-            ev = dl.meta.get("_stop")
-            if ev:
-                ev.set()
-
-    # ---------- worker ----------
+        self._mgr.cancel(id_)
 
     def _run(self, dl: Download, quality: str) -> None:
-        stop: threading.Event = dl.meta["_stop"]
+        stop = dl._stop
         audio_only = HEIGHTS.get(quality) == "audio"
         has_ff = ffmpeg_available()
 
@@ -149,6 +136,7 @@ class MediaManager:
             "format": fmt,
             "noplaylist": True,
             "quiet": True,
+            "ratelimit": dl.meta.get("speed_limit") or None,
             "no_warnings": True,
             "noprogress": True,
             "retries": 3,

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' qrc:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:"
+    />
+    <title>GrabIt</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="qrc:///qtwebchannel/qwebchannel.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <button data-action="window" data-value="close" title="Close"></button>
+      <button
+        data-action="window"
+        data-value="minimize"
+        title="Minimize"
+      ></button>
+      <button
+        data-action="window"
+        data-value="maximize"
+        title="Maximize or restore"
+      ></button>
+      GrabIt
+    </header>
+    <aside></aside>
+    <main></main>
+    <footer></footer>
+    <dialog id="settings"></dialog>
+    <dialog id="popup"></dialog>
+    <div id="menu" hidden></div>
+    <div id="toast" hidden></div>
+  </body>
+</html>

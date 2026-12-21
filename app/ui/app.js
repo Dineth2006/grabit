@@ -1,0 +1,967 @@
+"use strict";
+const $ = (selector) => document.querySelector(selector);
+const main = $("main"),
+  popup = $("#popup"),
+  settings = $("#settings"),
+  menu = $("#menu");
+const paths = {
+  downloads: "M9 2v9m-4-4 4 4 4-4M3 11v5h12v-5",
+  completed: "m4 9 3 3 7-7",
+  scheduled: "M9 5v4l3 2M9 1.5a7.5 7.5 0 1 0 .01 0",
+  files: "M2.5 4h5l1.6 1.5H16V15H2.5Z",
+  plus: "M9 3v12M3 9h12",
+  settings:
+    "M7 2h4l.6 2 2-.1 2.1 3-1 2 1 2-2 3-2-.1L11 16H7l-.7-2.2-2 .1-2-3L3 9l-.8-2.1 2-3 2 .1ZM9 6a3 3 0 1 0 .01 0",
+  help: "M9 1.5a7.5 7.5 0 1 0 .01 0M7 7a2 2 0 1 1 3 1.7L9 10m0 2.5v.1",
+  search: "M8 2a5.5 5.5 0 1 0 .01 0M12 12l3.5 3.5",
+  pause: "M6 4v10M12 4v10",
+  play: "M6 4v10l8-5Z",
+  retry: "M4 7a5 5 0 0 1 10 1m-3 0h3V5M14 11a5 5 0 0 1-10-1m3 0H4v3",
+  more: "M4 9h.01M9 9h.01M14 9h.01",
+  close: "m4.5 4.5 9 9m0-9-9 9",
+  back: "M14 9H4m4-4L4 9l4 4",
+  document: "M4 1.5h6.5l3.5 4v11H4ZM10.5 2v4H14",
+  archive: "M3 2h12v14H3ZM8 2v3h3v3H7v3h4v5",
+  video: "M2 3h14v12H2ZM5 3v12m8-12v12M2 7h3m8 0h3M2 11h3m8 0h3",
+  audio:
+    "M7 13V4l9-2v9M7 7l9-2M4.5 11a2.4 2.4 0 1 0 .01 0M13.5 9a2.4 2.4 0 1 0 .01 0",
+};
+const icon = (name, size = 18) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`;
+const esc = (v) =>
+  String(v ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const btn = (action, label, cls = "", value = "", title = "") =>
+  `<button class="${cls}" data-action="${action}" data-value="${esc(value)}" title="${esc(title)}">${label}</button>`;
+const bar = (n) => `<div class="bar"><div style="width:${n}%"></div></div>`;
+const options = (items, selected) =>
+  items
+    .map(
+      ([v, t]) =>
+        `<option value="${esc(v)}" ${v == selected ? "selected" : ""}>${esc(t)}</option>`,
+    )
+    .join("");
+const select = (id, items, value, attr = "") =>
+  `<select aria-label="${id}" id="${id}" ${attr}>${options(items, value)}</select>`;
+const choices = (values) => values.map((v) => [v, v]);
+const finishOptions = choices(["Do nothing", "Show completed", "Open folder"]);
+const threads = [1, 2, 4, 8, 16].map((n) => [
+  n,
+  n + " thread" + (n === 1 ? "" : "s"),
+]);
+const limits = [0, 0.5, 1, 2, 5, 10, 20, 50].map((n) => [
+  n,
+  n ? n + " MB/s" : "Unlimited",
+]);
+const nav = {
+  downloads: "Downloads",
+  completed: "Completed",
+  scheduled: "Scheduled",
+  files: "All files",
+};
+let bridge,
+  state,
+  prefs,
+  page = "downloads",
+  selected = "",
+  tab = 0,
+  query = "",
+  sort = "Date added",
+  section = "General";
+let jobs,
+  running,
+  paused,
+  finished,
+  scheduled,
+  speed,
+  preview = "",
+  image = "",
+  toastTimer;
+const send = (action, value = "") =>
+  bridge.command(action, JSON.stringify(value));
+const fmt = (n) => {
+  let k = 0;
+  while (n >= 1024 && k < 4) {
+    n /= 1024;
+    k++;
+  }
+  return (
+    (k ? +n.toFixed(k > 2 ? 2 : 1) : n) + " " + ["B", "KB", "MB", "GB", "TB"][k]
+  );
+};
+const rate = (n) => fmt(n) + "/s";
+const pct = (d) => Math.floor(d.progress * 100);
+function host(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+function date(t) {
+  const d = new Date(t * 1000),
+    today = new Date(),
+    yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  const day =
+    d.toDateString() === today.toDateString()
+      ? "Today"
+      : d.toDateString() === yesterday.toDateString()
+        ? "Yesterday"
+        : d.toLocaleDateString();
+  return (
+    day +
+    ", " +
+    d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+  );
+}
+function eta(d) {
+  if (d.state === "paused") return "Paused";
+  if (!d.speed || !d.total_size) return "—";
+  const n = Math.max(0, Math.ceil((d.total_size - d.done) / d.speed));
+  return Math.floor(n / 60) + "m " + String(n % 60).padStart(2, "0") + "s";
+}
+function category(name) {
+  const ext = name.toLowerCase().split(".").pop();
+  if (/^(zip|rar|7z|tar|gz|xz|dmg|iso|bz2)$/.test(ext)) return "Archives";
+  if (/^(mp4|mkv|webm|mov|avi)$/.test(ext)) return "Video";
+  if (/^(pdf|docx?|xlsx?|pptx?|txt|md|csv)$/.test(ext)) return "Documents";
+  return "Other";
+}
+function fileIcon(name, size = 20) {
+  const type = /\.(mp3|wav|flac|m4a|ogg)$/i.test(name)
+    ? "audio"
+    : { Archives: "archive", Video: "video" }[category(name)] || "document";
+  return `<i class="fileicon">${icon(type, size)}</i>`;
+}
+let pressed = false,
+  pendingState;
+document.addEventListener("pointerdown", () => {
+  pressed = true;
+});
+function release() {
+  pressed = false;
+  if (pendingState) {
+    const data = pendingState;
+    pendingState = null;
+    update(data);
+  }
+}
+document.addEventListener("pointerup", () => setTimeout(release, 0));
+document.addEventListener("pointercancel", release);
+window.addEventListener("blur", release);
+function update(data) {
+  if (pressed) {
+    pendingState = data;
+    return;
+  }
+  state = JSON.parse(data);
+  prefs = state.prefs;
+  document.documentElement.classList.toggle(
+    "dark",
+    prefs.theme === "dark" || (prefs.theme === "system" && state.dark),
+  );
+  scheduled = state.jobs.filter(
+    (d) => d.start_at > Date.now() / 1000 && d.state === "pending",
+  );
+  finished = state.jobs.filter((d) => d.state === "finished");
+  jobs = state.jobs.filter(
+    (d) => d.state !== "finished" && !scheduled.includes(d),
+  );
+  running = jobs.filter((d) => d.state === "running");
+  paused = jobs.filter((d) => d.state === "paused");
+  speed = running.reduce((s, d) => s + d.speed, 0);
+  shell();
+  if (!main.childElementCount) render();
+  else refresh();
+  if (settings.open && settings.dataset.prefs !== JSON.stringify(prefs))
+    showSettings();
+}
+function shell() {
+  const counts = [
+    running.length,
+    finished.length,
+    scheduled.length,
+    state.files.length,
+  ];
+  const [used, total] = state.storage;
+  const current = settings.open
+    ? "settings"
+    : page === "transfer"
+      ? "downloads"
+      : page;
+  $("aside").innerHTML =
+    `<div class="logo"><i>${icon("downloads")}</i>GrabIt</div><h5>DOWNLOAD MANAGER</h5>
+ ${Object.entries(nav)
+   .map(([k, v], i) =>
+     btn(
+       "nav",
+       icon(k) + v + "<span>" + counts[i] + "</span>",
+       k === current ? "active" : "",
+       k,
+     ),
+   )
+   .join("")}
+ <hr>${btn("new", icon("plus") + "New download", "primary")}<small>Ctrl N</small>
+ <div class="storage"><div class="flex">${icon("files", 15)}Local storage</div><div class="accent">${bar(total ? (100 * used) / total : 0)}</div><small>${Math.round(used / 2 ** 30)} GB of ${Math.round(total / 2 ** 30)} GB used</small></div>
+ ${btn("settings", icon("settings") + "Settings", "bottom " + (current === "settings" ? "active" : ""))}
+ ${btn("help", icon("help") + "Help & shortcuts", "bottom")}`;
+  $("footer").innerHTML =
+    `<span><span class="green">●</span>  Connected</span>${prefs.threads} threads per file  ·  ${prefs.limit ? prefs.limit + " MB/s" : "No speed limit"}<b>↓  ${rate(speed)}</b><small>GrabIt ${state.version}</small>`;
+}
+function navigate(key, id = "") {
+  page = key;
+  selected = id;
+  tab = 0;
+  query = "";
+  menu.hidden = true;
+  shell();
+  render();
+}
+const title = (label, sub, actions = "") =>
+  `<div class="title"><div><h1>${label}</h1><p>${sub}</p></div><div class="flex">${actions}</div></div>`;
+const search = (text) =>
+  `<label class="search">${icon("search")}<input type="search" placeholder="Search ${text}" value="${esc(query)}">${page === "downloads" ? "<small>Ctrl F</small>" : ""}</label>`;
+const newButton = btn(
+  "new",
+  icon("plus") + "New download",
+  "primary",
+  "",
+  "New download",
+);
+const empty = (text) =>
+  `<div class="empty">${text}${query || tab ? "" : newButton}</div>`;
+function render() {
+  main.scrollTop = 0;
+  if (page === "downloads" || page === "scheduled") {
+    const plan = page === "scheduled";
+    main.innerHTML =
+      title(
+        nav[page],
+        plan
+          ? "Downloads set to start later."
+          : "Everything you need. Arriving faster.",
+        (plan ? "" : btn("pauseAll", "")) + newButton,
+      ) +
+      (plan ? "" : '<div class="metrics"></div>') +
+      `<div class="tools"><div class="tabs"></div>${search(nav[page].toLowerCase())}</div>
+    <div class="columns"><span>FILE NAME</span><span>${plan ? "START DATE" : "SPEED"}</span><span>${plan ? "" : "TIME LEFT"}</span><span>STATUS</span></div>
+    <div class="list"></div><div class="listfoot between"><span></span>When finished:  ${select("finish", finishOptions, prefs.finish, 'data-pref="finish"')}</div>`;
+  } else if (page !== "transfer") library();
+  refresh();
+}
+function refresh() {
+  if (page === "transfer") details();
+  else if (page === "completed" || page === "files") refreshLibrary();
+  else refreshJobs();
+}
+function metric(label, n, unit, note, extra = "") {
+  return `<div class="metric">${label}<div><strong>${n}</strong><span>${unit}</span></div><small>${note}</small>${extra}</div>`;
+}
+function refreshJobs() {
+  const plan = page === "scheduled",
+    all = plan ? scheduled : jobs;
+  if (!plan) {
+    const slots = prefs.slots,
+      count = running.length;
+    const speeds = state.speeds.slice(-16),
+      peak = Math.max(1, ...speeds);
+    const spark = `<div class="spark">${speeds.map((n) => `<div style="height:${Math.max(2, (21 * n) / peak)}px"></div>`).join("")}</div>`;
+    const [num, unit] = rate(speed).split(" ");
+    const base = speeds.find((n) => n > 0);
+    const delta = base ? Math.round(100 * (speed / base - 1)) : 0;
+    $(".metrics").innerHTML =
+      metric(
+        "Download speed",
+        num,
+        unit,
+        base
+          ? `<span class="green micro">${delta < 0 ? "↓" : "↑"} ${Math.abs(delta)}% this session</span>`
+          : "",
+        spark,
+      ) +
+      metric(
+        "Active downloads",
+        count,
+        "/ " + slots,
+        Math.max(0, slots - count) + " slots available",
+      ) +
+      metric(
+        "Connections",
+        running.reduce((a, d) => a + liveThreads(d), 0),
+        "/ " + state.max_connections,
+        prefs.threads + " threads per download",
+      );
+    const pause = $('[data-action="pauseAll"]');
+    const canPause = all.some(
+      (d) => !isMedia(d) && ["running", "pending"].includes(d.state),
+    );
+    pause.innerHTML =
+      canPause || !paused.length
+        ? icon("pause") + "Pause all"
+        : icon("play") + "Resume all";
+    pause.disabled = !canPause && !paused.length;
+    $(".tabs").innerHTML = ["All downloads", "Active", "Paused"]
+      .map((t, i) =>
+        btn(
+          "tab",
+          t + "<span>" + [all, running, paused][i].length + "</span>",
+          i === tab ? "active" : "",
+          i,
+        ),
+      )
+      .join("");
+  } else $(".tabs").style.visibility = "hidden";
+  const list = [all, running, paused][tab].filter(matches);
+  if (!list.some((d) => d.id === selected)) selected = list[0]?.id || "";
+  $(".list").innerHTML =
+    list.map((d) => job(d, plan)).join("") ||
+    empty(
+      query || tab
+        ? "No matching downloads"
+        : plan
+          ? "No scheduled downloads"
+          : "Paste a link to start your first download.",
+    );
+  $(".listfoot span").textContent = plan
+    ? all.length + " scheduled"
+    : `${all.length} downloads  ·  ${running.length} active, ${paused.length} paused, ${all.filter((d) => d.state === "error").length} need attention`;
+  $("#finish").value = prefs.finish;
+}
+const matches = (d) =>
+  (d.filename + " " + (d.url || d.path))
+    .toLowerCase()
+    .includes(query.toLowerCase());
+const isMedia = (d) => d.kind === "media";
+const liveThreads = (d) =>
+  d.state !== "running" ? 0 : isMedia(d) ? 1 : d.connections;
+function actionFor(d) {
+  if (["error", "cancelled"].includes(d.state))
+    return ["resume", "retry", "Retry"];
+  if (d.state === "paused") return ["resume", "play", "Resume"];
+  if (d.state === "finished") return ["open", "completed", "Open file"];
+  if (d.start_at > Date.now() / 1000) return ["start_now", "play", "Start now"];
+  return isMedia(d)
+    ? ["cancel", "close", "Cancel"]
+    : ["pause", "pause", "Pause"];
+}
+function job(d, plan) {
+  const [action, symbol, tip] = actionFor(d);
+  const color =
+    { paused: "amber", error: "red", cancelled: "red" }[d.state] || "accent";
+  const label = plan
+    ? "Scheduled"
+    : {
+        running: "Downloading",
+        pending: "Queued",
+        paused: "Paused",
+        cancelled: "Cancelled",
+        error: /HTTP (403|404|410)/.test(d.error) ? "Link expired" : "Failed",
+      }[d.state];
+  return `<div class="job ${selected === d.id ? "selected" : ""}" data-id="${d.id}" tabindex="0">
+ <div class="info ${color}">${fileIcon(d.filename)}<div>
+ <div class="ellipsis name" title="${esc(d.filename)}">${esc(d.filename)}</div>
+ <p class="ellipsis">${esc(host(d.url))}  ·  ${fmt(d.done)} of ${d.total_size ? fmt(d.total_size) : "unknown size"}</p>
+ <div class="flex progress">${bar(pct(d))}<span>${pct(d)}%</span></div></div></div>
+ <div>${plan ? date(d.start_at) : d.speed ? rate(d.speed) : "—"}</div><div class="sub">${plan ? "" : eta(d)}</div>
+ <span class="badge ${color}" title="${esc(d.error)}">${label}</span>
+ ${btn(action, icon(symbol), "plain " + (color === "red" ? "red" : ""), d.id, tip)}
+ ${btn("more", icon("more"), "plain", d.id, "More actions")}</div>`;
+}
+
+function library() {
+  const local = page === "files";
+  main.innerHTML =
+    title(
+      nav[page],
+      local ? "Files in your downloads folder." : "All done. All in one place.",
+      btn("folder", icon("files") + "Open downloads folder"),
+    ) +
+    `<div class="summary flex"></div>
+ <div class="tools"><div class="tabs categories"></div>${search(local ? "files" : "completed files")}</div>
+ <div class="library"><div class="results"><div class="between micro">${local ? "LOCAL FILES" : "RECENT DOWNLOADS"}
+ ${select("sort", choices(["Date added", "File name", "File size"]), sort)}</div><div class="list"></div></div>
+ <div class="panel preview"></div></div>
+ <div class="history"><div class="between"><span></span>${local ? "" : btn("clear", "Clear completed history", "plain")}</div>
+ <small>${local ? esc(prefs.dest) : "Clearing history won’t delete your files."}</small></div>`;
+}
+function refreshLibrary() {
+  const local = page === "files",
+    all = local ? state.files : finished;
+  const categories = ["All files", "Archives", "Video", "Documents", "Other"];
+  $(".summary").innerHTML =
+    `<i>${icon("completed", 20)}</i><div><h3>${all.length} files, ready to go</h3>
+ <p>${fmt(all.reduce((s, d) => s + d.total_size, 0))} ${local ? "in local storage" : "downloaded"}</p></div>
+ <span class="green">${local || !all.length ? "" : "100% complete"}</span>`;
+  $(".categories").innerHTML = categories
+    .map((t, i) => btn("tab", t, i === tab ? "active" : "", i))
+    .join("");
+  const list = all
+    .filter(
+      (d) => matches(d) && (!tab || category(d.filename) === categories[tab]),
+    )
+    .sort((a, b) =>
+      sort === "File name"
+        ? a.filename.localeCompare(b.filename)
+        : sort === "File size"
+          ? b.total_size - a.total_size
+          : b.finished_at - a.finished_at,
+    );
+  const file = list.find((d) => d.id === selected) || list[0];
+  selected = file?.id || "";
+  $(".list").innerHTML =
+    list
+      .map(
+        (
+          d,
+        ) => `<div class="complete flex ${selected === d.id ? "selected" : ""}" data-id="${d.id}" tabindex="0">
+ ${fileIcon(d.filename, 18)}<div class="ellipsis"><div class="ellipsis">${esc(d.filename)}</div><p>${fmt(d.total_size)}  ·  ${date(d.finished_at)}</p></div>
+ <span class="${d.matches === false ? "red" : "green"}">${icon(d.matches === false ? "close" : "completed", 16)}</span>
+ ${btn("more", icon("more"), "plain", d.id, "More actions")}</div>`,
+      )
+      .join("") || empty("No files found");
+  $(".history span").textContent =
+    `Showing ${list.length} of ${all.length} files`;
+  if (!file) {
+    preview = "";
+    $(".preview").innerHTML = "";
+    return;
+  }
+  const key = file.path + file.finished_at;
+  if (preview !== key) {
+    preview = key;
+    image = "";
+    send("preview", file.id);
+  }
+  const ext = file.filename.split(".").pop().toUpperCase();
+  $(".preview").innerHTML =
+    `<div class="thumb">${image ? `<img alt="" src="${image}">` : fileIcon(file.filename, 58)}</div>
+ <h3 class="ellipsis" title="${esc(file.filename)}">${esc(file.filename)}</h3><p>${esc(ext)} ${category(file.filename) === "Documents" ? "document" : "file"}</p>
+ ${pairs([
+   ["File size", fmt(file.total_size)],
+   [local ? "Modified" : "Downloaded", date(file.finished_at)],
+   ["Saved in", esc(file.dest_dir.split(/[\\/]/).pop())],
+   ...(local
+     ? []
+     : [
+         [
+           "Integrity check",
+           file.matches
+             ? '<span class="green">Size verified</span>'
+             : '<span class="red">Missing or changed</span>',
+         ],
+       ]),
+ ])}
+ <div class="flex">${btn("open", "Open file", "primary", file.id)}${btn("reveal", icon("files", 16) + "Reveal", "", file.id)}</div>`;
+}
+const pairs = (rows) =>
+  `<dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd class="ellipsis">${b}</dd>`).join("")}</dl>`;
+function chart(d) {
+  const points = d.speed_history.map((n) => n / 2 ** 20);
+  const max = Math.max(3, 3 * Math.ceil(Math.max(0, ...points) / 3));
+  const line = points
+    .map(
+      (y, i) =>
+        `${565 * (1 - (points.length - 1 - i) / 59)},${96 - (96 * y) / max}`,
+    )
+    .join(" ");
+  const start = 565 * (1 - (points.length - 1) / 59);
+  return `<div class="panel chart"><div class="between"><h4>Transfer speed</h4><strong class="accent">${rate(d.speed)}</strong></div>
+ <small>MB/s</small><div class="plot">
+ ${[0, 1, 2, 3].map((i) => `<div style="top:${i * 32}px"><span>${((3 - i) * max) / 3}</span></div>`).join("")}
+ <svg width="100%" height="96" viewBox="0 0 565 96" preserveAspectRatio="none">
+ ${points.length ? `<polygon fill="var(--tint)" points="${start},96 ${line} 565,96"/><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${line}"/>` : ""}</svg>
+ <div class="between">60s ago<span>30s</span>Now</div></div></div>`;
+}
+function details() {
+  const d = state.jobs.find((d) => d.id === selected);
+  if (!d) return navigate("downloads");
+  const [action, symbol, tip] = actionFor(d);
+  const resumable = d.ranges
+    ? "Resumable download"
+    : d.ranges === false
+      ? "Single connection"
+      : "—";
+  const metrics = [
+    [
+      "Downloaded",
+      fmt(d.done),
+      "of " + (d.total_size ? fmt(d.total_size) : "unknown size"),
+    ],
+    [
+      "Download speed",
+      rate(d.speed),
+      d.limit ? rate(d.limit) + " limit" : "No speed limit",
+    ],
+    ["Time remaining", eta(d), resumable],
+    ["Progress", pct(d) + "%", liveThreads(d) + " threads downloading"],
+  ];
+  main.innerHTML = `<div class="flex crumbs">${btn("nav", icon("back", 16) + "All downloads", "plain", "downloads")}　<span class="micro">/</span>　<b>Transfer details</b></div>
+ <div class="transfer flex">${fileIcon(d.filename, 22)}<div class="ellipsis"><h2 class="ellipsis">${esc(d.filename)}</h2><p>${esc(host(d.url))}  ·  Added ${date(d.created)}</p></div>
+ ${btn(action, icon(symbol) + tip + (tip === "Open file" ? "" : " download"), "", d.id)}${btn("nav", icon("close"), "", "downloads", "Back")}</div>
+ <div class="panel numbers">${metrics.map(([a, b, c]) => `<div><b>${a}</b><h2>${b}</h2><small>${c}</small></div>`).join("")}</div>
+ <div class="graphs">${chart(d)}<div class="panel connection"><h4>Connection</h4>
+ ${pairs([
+   ["Protocol", esc(d.protocol || "—")],
+   ["Server", esc(host(d.url))],
+   [
+     "Range requests",
+     d.ranges
+       ? '<span class="green">Supported</span>'
+       : d.ranges === false
+         ? "Unsupported"
+         : "—",
+   ],
+   ["Resume support", d.ranges ? '<span class="green">Available</span>' : "—"],
+   ["Max. threads", d.threads + " connections"],
+ ])}</div></div>
+ <div class="between"><h3>Thread activity</h3><small><span class="accent">●  Downloading</span>　　　　　　　　 <span class="green">●  Complete</span>　　 </small></div>
+ <p>${d.bounds.length} segments  ·  ${esc(d.error || (d.state === "running" && d.bounds.length > 1 ? "Downloading in parallel" : d.state))}</p>
+ <div class="threads">${d.bounds
+   .map(([a, b], i) => {
+     const n = b > a ? Math.floor((100 * (d.seg_pos[i] - a)) / (b - a)) : 0;
+     return `<div class="thread ${n === 100 ? "done green" : "accent"}"><div class="between"><span class="sub">${String(i + 1).padStart(2, "0")}</span>${n}%</div>${bar(n)}</div>`;
+   })
+   .join("")}</div>
+ <div class="savepath flex">${icon("files")}<div class="ellipsis"><small>Save to</small><p class="ellipsis" title="${esc(d.path)}">${esc(d.path)}</p></div>
+ ${btn("reveal", "Show in Explorer", "plain accent", d.id)}</div>`;
+}
+
+function showSettings() {
+  settings.dataset.prefs = JSON.stringify(prefs);
+  const sections = [
+    "General",
+    "Downloads",
+    "Connection",
+    "Scheduler",
+    "Notifications",
+    "Advanced",
+    "About GrabIt",
+  ];
+  const row = (name, note, control) =>
+    `<div class="setting between"><div><b>${name}</b><p>${note}</p></div>${control}</div>`;
+  const pref = (key, values) =>
+    select(key, values, prefs[key], `data-pref="${key}"`);
+  const toggle = (key) =>
+    `<input type="checkbox" aria-label="${key}" data-pref="${key}" ${prefs[key] ? "checked" : ""}>`;
+  const appearance = `<h3>Appearance</h3><p>Choose how GrabIt looks on your desktop.</p>
+ <div class="themes">${["Light", "Dark", "System"]
+   .map((t) => {
+     const key = t.toLowerCase(),
+       chosen = key === prefs.theme;
+     return btn(
+       "theme",
+       `<div class="sample ${key}"><i></i><i></i><i></i></div><div class="between">${t}<i>${chosen ? icon("completed", 14) : ""}</i></div>`,
+       chosen ? "chosen" : "",
+       key,
+     );
+   })
+   .join("")}</div>`;
+  const location = `<h3>Download location</h3><p>New files are saved here by default.</p>
+ <div class="location flex"><div class="field">${icon("files")}<span class="ellipsis">${esc(prefs.dest)}</span></div>${btn("browse", "Change…", "", "settings")}</div>`;
+  const performance = `<h3>Performance</h3><p>Parallel connections split files into smaller, faster downloads.</p>
+ ${row("Threads per download", "More threads can improve speed on large files.", pref("threads", threads))}
+ ${row(
+   "Simultaneous downloads",
+   "Limit how many files download at once.",
+   pref(
+     "slots",
+     [1, 2, 3, 4, 5, 6, 8, 10].map((n) => [n, n + " downloads"]),
+   ),
+ )}
+ ${row("Download speed limit", "Use your full available bandwidth.", pref("limit", limits))}`;
+  const resume = row(
+    "Resume interrupted downloads on launch",
+    "",
+    toggle("resume"),
+  );
+  const contents = {
+    General: [appearance, location, performance, resume],
+    Downloads: [
+      location,
+      resume,
+      row(
+        "When finished",
+        "After the queue completes.",
+        pref("finish", finishOptions),
+      ),
+    ],
+    Connection: [performance],
+    Scheduler: [
+      "<h3>Scheduler</h3>",
+      row(
+        "Default queue delay",
+        "Choose when queued links start.",
+        pref("delay", delays),
+      ),
+    ],
+    Notifications: [
+      "<h3>Notifications</h3>",
+      row(
+        "Download complete",
+        "Show a Windows tray notification.",
+        toggle("notifications"),
+      ),
+    ],
+    Advanced: [
+      "<h3>Advanced</h3>",
+      row(
+        "Start with Windows",
+        "Run GrabIt in the background at login.",
+        toggle("autostart"),
+      ),
+      row(
+        "Start minimized to tray",
+        "Keep GrabIt running when you close the window.",
+        toggle("start_minimized"),
+      ),
+    ],
+    "About GrabIt": [
+      `<h3>GrabIt ${state.version}</h3><p>Desktop download manager</p>`,
+      row(
+        "Check for updates automatically",
+        "GrabIt will ask before downloading a new version.",
+        toggle("updates"),
+      ),
+      row(
+        "Stable releases",
+        "Updates come from Dineth2006/grabit on GitHub.",
+        btn("checkUpdate", "Check for updates"),
+      ),
+    ],
+  };
+  settings.innerHTML =
+    title(
+      "Settings",
+      "GrabIt but your way!",
+      btn("dismiss", icon("close"), "plain", "", "Close settings"),
+    ) +
+    `<div class="settingsBody"><nav>${sections.map((t) => btn("section", t, t === section ? "active" : "", t)).join("")}</nav>
+ <section>${contents[section].join("<hr>")}<div class="between saved"><span class="flex"><span class="green">${icon("completed", 15)}</span> All changes saved</span>${btn("reset", "Restore defaults", "plain")}</div></section></div>`;
+  if (!settings.open) {
+    settings.showModal();
+    settings.focus();
+  }
+  shell();
+}
+const delays = [
+  [0, "Next available slot"],
+  [300, "In 5 minutes"],
+  [1800, "In 30 minutes"],
+  [3600, "In 1 hour"],
+  [86400, "In 24 hours"],
+];
+let batch = false,
+  probeTimer;
+function newDownload(multiple = false) {
+  batch = multiple;
+  popup.className = "new";
+  popup.innerHTML = `<h2>New download</h2><p>Paste a link. GrabIt takes care of the rest.</p>
+ ${btn("dismiss", icon("close"), "plain close", "", "Close")}
+ <div class="tabs">${btn("mode", "Single URL", !batch ? "active" : "", "single")}${btn("mode", "Batch URLs", batch ? "active" : "", "batch")}</div>
+ <label>Download URL${batch ? "s · one per line" : ""}
+ ${batch ? '<textarea id="url" placeholder="https://…"></textarea>' : '<input id="url" type="url" placeholder="https://…">'}</label>
+ <div class="detected flex"></div>
+ <label>Save to</label><div class="location flex"><div class="field">${icon("files")}<input id="dest" value="${esc(prefs.dest)}"></div>${btn("browse", "Browse…", "", "new")}</div>
+ <div class="two"><label>Parallel threads${select(
+   "count",
+   threads.map(([k, v]) => [k, v + (k === 16 ? " (recommended)" : "")]),
+   prefs.threads,
+ )}</label>
+ <label>Speed limit${select("speed", limits, prefs.limit)}</label></div>
+ <div class="note flex"></div>
+ <div class="actions flex"><small>Esc to cancel</small>${btn("queue", icon("scheduled") + "Add to queue")}${btn("start", icon("downloads") + "Start download", "primary")}</div>`;
+  if (!popup.open) popup.showModal();
+  $("#url").focus();
+  $("#url").oninput = detect;
+  detect();
+}
+function urls() {
+  return $("#url")
+    .value.split(/\r?\n/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+function detect() {
+  clearTimeout(probeTimer);
+  const links = urls();
+  const valid =
+    links.length && links.every((u) => /^https?:\/\//i.test(u) && host(u));
+  for (const b of popup.querySelectorAll(".actions button"))
+    b.disabled = !valid;
+  $(".detected").textContent = !valid
+    ? "Enter an HTTP or HTTPS link."
+    : batch
+      ? links.length + " links ready"
+      : "Checking file…";
+  $(".note").textContent = "";
+  $('[data-action="queue"]').innerHTML = icon("scheduled") + "Add to queue";
+  if (valid && !batch)
+    probeTimer = setTimeout(() => send("probe", links[0]), 320);
+}
+function detected(url, info) {
+  if (!$("#url") || $("#delay") || batch || urls()[0] !== url) return;
+  const ranges = info.accept_ranges === "bytes" || info.status === 206;
+  const name = info.filename || url.split("/").pop();
+  const type =
+    category(name) === "Archives"
+      ? name.split(".").pop().toUpperCase() + " archive"
+      : category(name);
+  const desc = info.media
+    ? "Media page"
+    : info.error
+      ? "Could not check file"
+      : [
+          info.content_length ? fmt(info.content_length) : "Unknown size",
+          type,
+          ranges ? "Resume supported" : "Single connection",
+        ].join("  ·  ");
+  $(".detected").innerHTML =
+    fileIcon(name) +
+    `<div class="ellipsis"><b>${esc(name)}</b><p>${esc(desc)}</p></div>
+ ${info.media ? select("quality", choices(["best", "4k", "1440p", "1080p", "720p", "480p", "360p", "audio"]), "best") : info.error ? "" : '<span class="green">' + icon("completed") + "</span>"}`;
+  $(".note").innerHTML = info.media
+    ? "GrabIt will use the selected media quality."
+    : info.error
+      ? "Could not reach server. You can still try downloading."
+      : ranges
+        ? '<span class="green">' +
+          icon("completed", 15) +
+          "</span> This server supports multi-threaded downloads."
+        : "This server will use one connection.";
+}
+function start(at = 0) {
+  if (!urls().length) return;
+  send("add", {
+    urls: urls(),
+    dest: $("#dest").value,
+    threads: +$("#count").value,
+    limit: +$("#speed").value,
+    quality: $("#quality")?.value || "best",
+    at,
+  });
+}
+function dialog(name, content) {
+  popup.className = "small";
+  popup.innerHTML = `<h2>${name}</h2>${btn("dismiss", icon("close"), "plain close", "", "Close")}${content}`;
+  popup.showModal();
+}
+function more(button, id) {
+  const file = state.files.find((f) => f.id === id);
+  const d = state.jobs.find((f) => f.id === id);
+  const item = (a, t) => btn(a, t, "", id);
+  menu.innerHTML = file
+    ? item("open", "Open file") +
+      item("reveal", "Reveal") +
+      item("delete", "Delete file…")
+    : item("details", "Transfer details") +
+      item("reveal", "Show in Explorer") +
+      (d.state === "finished"
+        ? item("open", "Open file")
+        : item("cancel", "Cancel download")) +
+      item("remove", "Remove from history");
+  menu.hidden = false;
+  const rect = button.getBoundingClientRect();
+  menu.style.left = rect.right - menu.offsetWidth + "px";
+  menu.style.top =
+    Math.min(rect.bottom, innerHeight - menu.offsetHeight - 12) + "px";
+}
+function toast(text) {
+  const box = $("#toast") || document.createElement("div");
+  box.id = "toast";
+  (popup.open ? popup : settings.open ? settings : document.body).append(box);
+  box.hidden = false;
+  box.textContent = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    box.hidden = true;
+    document.body.append(box);
+  }, 4000);
+}
+document.addEventListener("click", (event) => {
+  const b = event.target.closest("[data-action]");
+  menu.hidden = true;
+  if (!b) {
+    const row = event.target.closest("[data-id]");
+    if (row) {
+      selected = row.dataset.id;
+      if (row.classList.contains("job")) navigate("transfer", selected);
+      else refreshLibrary();
+    }
+    return;
+  }
+  const { action: a, value: v } = b.dataset;
+  switch (a) {
+    case "nav":
+      navigate(v);
+      break;
+    case "new":
+      newDownload();
+      break;
+    case "mode":
+      newDownload(v === "batch");
+      break;
+    case "start":
+      start();
+      break;
+    case "queue":
+      if (!$("#delay")) {
+        $(".note").innerHTML =
+          "Start  " +
+          select("delay", [...delays, [-1, "Choose date…"]], prefs.delay) +
+          '<input hidden type="datetime-local" id="custom">';
+        b.innerHTML = icon("scheduled") + "Confirm queue";
+      } else {
+        const delay = +$("#delay").value,
+          at =
+            delay < 0
+              ? Date.parse($("#custom").value) / 1000
+              : delay
+                ? Date.now() / 1000 + delay
+                : 0;
+        if (delay < 0 && !(at > Date.now() / 1000))
+          return toast("Choose a future date and time.");
+        start(at);
+      }
+      break;
+    case "tab":
+      tab = +v;
+      selected = "";
+      refresh();
+      break;
+    case "dismiss":
+      b.closest("dialog").close();
+      break;
+    case "installUpdate":
+      popup.close();
+      send("installUpdate");
+      break;
+    case "settings":
+      section = "General";
+      showSettings();
+      break;
+    case "section":
+      section = v;
+      showSettings();
+      break;
+    case "theme":
+      send("settings", { theme: v });
+      break;
+    case "details":
+      navigate("transfer", v);
+      break;
+    case "more":
+      more(b, v);
+      break;
+    case "pauseAll": {
+      const targets = jobs.filter(
+        (d) => !isMedia(d) && ["pending", "running"].includes(d.state),
+      );
+      for (const d of targets.length ? targets : paused)
+        send(targets.length ? "pause" : "resume", d.id);
+      break;
+    }
+    case "clear":
+      dialog(
+        "Clear completed history?",
+        "<p>Your files will stay on disk.</p>" +
+          btn("confirm", "Clear history", "primary"),
+      );
+      break;
+    case "confirm":
+      send("clear");
+      popup.close();
+      break;
+    case "help":
+      dialog(
+        "Help & shortcuts",
+        "<p>Ctrl N　　 New download</p><p>Ctrl F　　 Search</p><p>Esc　　　 Close popup or details</p><p>Click a download to see transfer details. Choose Add to queue to schedule it for later.</p>",
+      );
+      break;
+    default:
+      send(a, v);
+  }
+});
+document.addEventListener("input", (e) => {
+  if (e.target.type === "search") {
+    query = e.target.value;
+    refresh();
+  }
+});
+document.addEventListener("change", (e) => {
+  const t = e.target,
+    k = t.dataset.pref;
+  if (k)
+    send("settings", {
+      [k]:
+        t.type === "checkbox" ? t.checked : k === "finish" ? t.value : +t.value,
+    });
+  if (t.id === "sort") {
+    sort = t.value;
+    refreshLibrary();
+  }
+  if (t.id === "delay") $("#custom").hidden = t.value !== "-1";
+});
+document.addEventListener("keydown", (e) => {
+  if (popup.open || settings.open) {
+    if (
+      e.key === "Enter" &&
+      e.target.id === "url" &&
+      !batch &&
+      !$('[data-action="start"]').disabled
+    )
+      start();
+    return;
+  }
+  if (e.ctrlKey && e.key.toLowerCase() === "n") {
+    e.preventDefault();
+    newDownload();
+  }
+  if (e.ctrlKey && e.key.toLowerCase() === "f") {
+    e.preventDefault();
+    $(".search input")?.select();
+  }
+  if (e.key === "Enter" && e.target.dataset.id) e.target.click();
+  if (e.key === "Escape") {
+    if (!menu.hidden) menu.hidden = true;
+    else if (page === "transfer") navigate("downloads");
+  }
+});
+settings.onclose = () => shell();
+popup.onclose = () => {
+  // A close event may be delivered after another dialog has opened.
+  if (popup.open) return;
+  clearTimeout(probeTimer);
+  popup.replaceChildren();
+};
+new QWebChannel(qt.webChannelTransport, (channel) => {
+  bridge = channel.objects.desktop;
+  bridge.changed.connect(update);
+  bridge.error.connect(toast);
+  bridge.result.connect((data) => {
+    const r = JSON.parse(data);
+    if (r.updateStatus) toast(r.updateStatus);
+    if (r.updateAvailable) {
+      const offer = () =>
+        dialog(
+          "GrabIt " + esc(r.updateAvailable) + " is available",
+          `<p>Download the verified installer (${fmt(r.size)}) and restart GrabIt? Your settings and download history will be kept.</p>
+        <div class="flex updateActions">${btn("dismiss", "Later")}${btn("installUpdate", "Download and install", "primary")}</div>`,
+        );
+      if (popup.open) popup.addEventListener("close", offer, { once: true });
+      else offer();
+    }
+    if (r.added) popup.close();
+    if (r.page) navigate(r.page);
+    if (r.folder && $("#dest")) $("#dest").value = r.folder;
+    if (r.info) detected(r.url, r.info);
+    if (r.preview === selected && $(".preview")) {
+      image = r.image;
+      refreshLibrary();
+    }
+  });
+  send("ready");
+});

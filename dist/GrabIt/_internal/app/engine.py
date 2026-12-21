@@ -57,6 +57,9 @@ class Download:
     state: State = State.PENDING
     error: str = ""
     seg_used: int = 0  # connection count used (0 = unknown / media)
+    speed_history: list = field(default_factory=list, repr=False)  # ~1 Hz, 60 s window
+    seg_pos: list = field(default_factory=list, repr=False)  # byte position per segment
+    seg_bounds: list = field(default_factory=list, repr=False)  # (start, end) per segment
     meta: dict = field(default_factory=dict)
     created: float = field(default_factory=time.time)
     finished_at: float = 0.0
@@ -95,6 +98,8 @@ class Download:
             "error": self.error,
             "segments": self.seg_used,
             "progress": round(self.progress, 4),
+            "speed_history": list(self.speed_history[-60:]),
+            "seg_pos": list(self.seg_pos),
             "created": self.created,
             "finished_at": self.finished_at,
             "file": self.meta.get("file", ""),
@@ -131,10 +136,14 @@ class DownloadManager:
     """Owns all active downloads; thread-safe public API."""
 
     def __init__(self, dest_dir: str = "downloads", max_seg: int = 16,
+                 slot_limit: int = 5,
                  on_update: Optional[Callable[[Download], None]] = None):
         self.dest_dir = Path(dest_dir)
         self.dest_dir.mkdir(parents=True, exist_ok=True)
         self.max_seg = max_seg
+        self.slot_limit = max(1, slot_limit)
+        self._in_use = 0  # slots held by queued/running/paused _run threads
+        self._slot_cond = threading.Condition()
         self.on_update = on_update
         self._items: dict[str, Download] = {}
         self._lim: dict[str, tuple[float, float]] = {}  # id -> (t, tokens)
@@ -165,7 +174,7 @@ class DownloadManager:
         dl.part_path = Path(dl.dest_dir) / (dl.filename + ".part")
         dl._pause.set()
         t = threading.Thread(target=self._run, args=(dl,), daemon=True)
-        dl.state = State.RUNNING
+        dl.state = State.PENDING  # becomes RUNNING once a slot is acquired
         with self._mu:
             self._items[dl.id] = dl
         t.start()
@@ -179,6 +188,12 @@ class DownloadManager:
         with self._mu:
             return sorted(self._items.values(), key=lambda d: -d.created)
 
+    def start_now(self, id_: str) -> None:
+        """Release a scheduled job: its waiting thread wakes within 0.5 s."""
+        dl = self.get(id_)
+        if dl is not None and not dl.is_media:
+            dl.meta["start_at"] = 0
+
     def pause(self, id_: str) -> None:
         dl = self.get(id_)
         if dl and dl.state == State.RUNNING and not dl.is_media:
@@ -186,11 +201,12 @@ class DownloadManager:
             dl._pause.clear()
 
     def resume(self, id_: str) -> None:
+        # The original _run thread is still alive, blocked on _pause —
+        # waking it continues the download in place (no second thread).
         dl = self.get(id_)
         if dl and dl.state == State.PAUSED and not dl.is_media:
             dl._pause.set()
             dl.state = State.RUNNING
-            threading.Thread(target=self._run, args=(dl,), daemon=True).start()
 
     def cancel(self, id_: str, delete_part: bool = True) -> None:
         dl = self.get(id_)
@@ -209,7 +225,39 @@ class DownloadManager:
 
     def remove(self, id_: str) -> None:
         with self._mu:
-            self._items.pop(id_, None)
+            dl = self._items.pop(id_, None)
+        if dl is not None and not dl.is_media:
+            dl._stop.set()  # stop any queued/running worker thread
+
+    # ---------- global concurrency slots ----------
+
+    @property
+    def slots_in_use(self) -> int:
+        with self._slot_cond:
+            return self._in_use
+
+    def _acquire_slot(self, dl: Download) -> bool:
+        """Block until a slot frees; False if the job was cancelled."""
+        with self._slot_cond:
+            while self._in_use >= self.slot_limit:
+                if dl._stop.is_set():
+                    return False
+                dl.state = State.PENDING
+                dl.speed = 0.0
+                self._emit(dl)
+                self._slot_cond.wait(0.5)
+            if dl._stop.is_set():
+                return False
+            self._in_use += 1
+            dl.state = State.RUNNING
+            dl.speed = 0.0
+            self._emit(dl)
+            return True
+
+    def _release_slot(self) -> None:
+        with self._slot_cond:
+            self._in_use = max(0, self._in_use - 1)
+            self._slot_cond.notify_all()
 
     # ---------- engine internals ----------
 
@@ -218,6 +266,9 @@ class DownloadManager:
             self.on_update(dl)
 
     def _notify(self, dl: Download) -> None:
+        dl.speed_history.append(dl.speed)
+        if len(dl.speed_history) > 60:
+            del dl.speed_history[:-60]
         self._emit(dl)
 
     def _throttle(self, dl: Download, nbytes: int) -> None:
@@ -235,7 +286,7 @@ class DownloadManager:
         self._lim[dl.id] = (now, max(0.0, tokens - nbytes))
 
     def _worker_range(self, dl: Download, start: int, end: int, out_f,
-                      done_counter: list) -> None:
+                      done_counter: list, idx: int = 0) -> None:
         """Download bytes [start, end) of dl.url into the shared part file."""
         sess = requests.Session()
         pos = start
@@ -284,15 +335,35 @@ class DownloadManager:
                         dl.speed = 0.7 * dl.speed + 0.3 * ((done_counter[1] - b0) / (now - t0))
                     self._spd[dl.id] = (now, done_counter[1])
                     t_last = now
+                    if idx < len(dl.seg_pos):
+                        dl.seg_pos[idx] = pos
                     if now - self._last_notify.get(dl.id, 0.0) >= 1.0:
                         self._last_notify[dl.id] = now
                         self._notify(dl)
             if pos >= end:
                 break
             range_hdr = f"bytes={pos}-{end - 1}"
+        if idx < len(dl.seg_pos):
+            dl.seg_pos[idx] = end
         sess.close()
 
+    def _wait_until(self, dl: Download) -> bool:
+        """Sleep until a scheduled start time; False if cancelled meanwhile.
+        start_at is re-read every pass so start_now() releases it live."""
+        while True:
+            start_at = float(dl.meta.get("start_at", 0) or 0)
+            if dl._stop.is_set():
+                return False
+            if start_at <= 0 or time.time() >= start_at:
+                return True
+            dl.state = State.PENDING
+            time.sleep(min(0.5, max(0.1, start_at - time.time())))
+
     def _run(self, dl: Download) -> None:
+        if not self._wait_until(dl):
+            return
+        if not self._acquire_slot(dl):
+            return
         sess = requests.Session()
         try:
             # ---- probe: size + range support (HEAD, fallback GET) ----
@@ -354,6 +425,8 @@ class DownloadManager:
 
             dl.state = State.RUNNING
             dl.seg_used = len(segs)
+            dl.seg_pos = [s for s, _ in segs]
+            dl.seg_bounds = [(s, e) for s, e in segs]
             self._notify(dl)
 
             # ---- download ----
@@ -365,8 +438,8 @@ class DownloadManager:
                 with open(dl.part_path, "r+b") as out_f:
                     with ThreadPoolExecutor(max_workers=len(segs)) as ex:
                         futures = [ex.submit(self._worker_range, dl, s, e,
-                                             out_f, done_counter)
-                                   for s, e in segs]
+                                             out_f, done_counter, i)
+                                   for i, (s, e) in enumerate(segs)]
                         for f in futures:
                             f.result()  # raise first error
             else:
@@ -382,6 +455,13 @@ class DownloadManager:
                 return
 
             # ---- finalize ----
+            # A server that answers 200 (ignoring Range) makes the worker
+            # rewrite from its segment start, which can overgrow the part
+            # file past total. Trim it so the final file is exactly total.
+            if total and dl.part_path is not None \
+                    and dl.part_path.stat().st_size > total:
+                with open(dl.part_path, "r+b") as f:
+                    f.truncate(total)
             final = unique_path(dl.path)
             os.replace(dl.part_path, final)
             dl.filename = final.name
@@ -396,6 +476,7 @@ class DownloadManager:
             self._fail(dl, f"{type(e).__name__}: {e}")
         finally:
             sess.close()
+            self._release_slot()
             self._notify(dl)
 
     def _worker_stream(self, dl: Download, offset: int, out_f,

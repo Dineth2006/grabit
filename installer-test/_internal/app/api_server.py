@@ -12,7 +12,11 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
+
+import requests
+
+from .version import __version__
 
 BASE_PORT = 8787
 PORT_SPAN = 10
@@ -96,6 +100,61 @@ class ApiServer:
                 pass
 
 
+# ---------- probe (HEAD with GET fallback) ----------
+
+def probe_url(url: str, referer: str = "") -> dict:
+    """Fetch file metadata without downloading: size, Range support,
+    content-type, server, filename. Uses engine headers (UA + referer)."""
+    from .engine import UA, guess_filename
+    headers = {"User-Agent": UA, "Accept": "*/*",
+               "Accept-Language": "en-US,en;q=0.9"}
+    if referer:
+        headers["Referer"] = referer
+    out: dict = {"url": url, "status": 0, "content_length": 0,
+                 "accept_ranges": "", "content_type": "",
+                 "server": "", "filename": ""}
+    with requests.Session() as sess:
+        resp = None
+        try:
+            resp = sess.head(url, headers=headers, allow_redirects=True,
+                             timeout=20)
+        except requests.RequestException:
+            resp = None
+        if resp is None or resp.status_code >= 400:
+            if resp is not None:
+                resp.close()
+            # fallback: ranged GET reads only headers
+            try:
+                r2 = sess.get(url, headers={**headers, "Range": "bytes=0-0"},
+                              stream=True, timeout=20)
+            except requests.RequestException as e:
+                out["error"] = f"request failed: {e}"
+                return out
+            resp = r2
+            if resp.status_code not in (200, 206):
+                out["status"] = resp.status_code
+                out["error"] = f"HTTP {resp.status_code}"
+                resp.close()
+                return out
+        h = resp.headers
+        out["status"] = resp.status_code
+        cl = h.get("Content-Length")
+        if resp.status_code == 206 and h.get("Content-Range"):
+            # "bytes 0-0/12345" -> full size
+            try:
+                out["content_length"] = int(h["Content-Range"].rsplit("/", 1)[1])
+            except (ValueError, IndexError):
+                pass
+        elif cl:
+            out["content_length"] = int(cl)
+        out["accept_ranges"] = h.get("Accept-Ranges", "")
+        out["content_type"] = h.get("Content-Type", "")
+        out["server"] = h.get("Server", "")
+        out["filename"] = guess_filename(url, dict(h))
+        resp.close()
+    return out
+
+
 # ---------- handler ----------
 
 def _make_handler(api: ApiServer):
@@ -145,12 +204,22 @@ def _make_handler(api: ApiServer):
                 return
             p = urlparse(self.path).path
             if p == "/":
-                self._json({"ok": True, "name": "grabit", "version": "0.1.0"})
+                self._json({"ok": True, "name": "grabit",
+                            "version": __version__})
             elif p == "/api/health":
                 self._json({"ok": True})
             elif p == "/api/list":
                 self._json({"ok": True, "downloads": [
                     d.to_dict() for d in api.mgr.list()]})
+            elif p == "/api/probe":
+                qs = parse_qs(urlparse(self.path).query)
+                url = (qs.get("url", [""])[0] or "").strip()
+                if not url.startswith(("http://", "https://")):
+                    self._json({"ok": False, "error": "bad url"}, 400)
+                    return
+                referer = (qs.get("referer", [""])[0] or "").strip()
+                out = probe_url(url, referer)
+                self._json({"ok": not out.get("error"), "probe": out})
             else:
                 self._json({"ok": False, "error": "not found"}, 404)
 

@@ -25,8 +25,21 @@ video-site downloads via yt-dlp.
 - **Service mode** — run headless (`--service`) so the browser extension
   works even when the window is closed. "Start with Windows" setting
   registers it to auto-launch in the background.
-- **Modern UI** — dark theme, per-job card rows with live speed, size,
-  ETA, progress, and the connection count in use.
+- **Appearance** — choose Light, Dark or System under Settings → General.
+- **Transfers** — use Ctrl+N for a link or batch. Add to queue lets you
+  pick the next slot, a delay or a start time. Click a row for live speed,
+  connection details and progress for each segment. Ctrl+F focuses search.
+- **History** — Completed lists finished jobs and previews PDFs and images.
+  Size verified means the local file length matches the recorded transfer
+  length. Clear completed history leaves files on disk. All files scans
+  the current download folder, including files outside GrabIt history.
+
+Settings and transfer history (including URLs and destination paths) are
+stored locally in the GrabIt profile. Set `GRABIT_DATA` to change the profile.
+A scheduled job runs while the app or background service is running.
+Overdue scheduled jobs start on the next launch. Automatic HTTP resume
+requires byte ranges and a matching strong ETag or Last-Modified value.
+If the server cannot confirm the file identity, the transfer starts over.
 
 ## Run the app
 
@@ -47,9 +60,8 @@ if taken; the port is also written to `%APPDATA%\GrabIt\api_port.txt`).
 .venv\Scripts\python.exe -m app.main --service
 ```
 
-In the app: **Settings → "Run as background service (start with Windows,
-no window)"** writes a `HKCU\...\Run` entry so GrabIt launches headless at
-login and the extension keeps working without the window open.
+Enable **Settings → Advanced → Start with Windows** to launch the service
+at login. Launching GrabIt again opens the window for that profile.
 
 ## Load the extension (Chrome / Edge)
 
@@ -83,7 +95,7 @@ While the app is running, on any page:
 ### Toolbar popup
 
 Click the extension icon: paste any URL, pick a quality
-(Best / 1080p / 720p / 480p / 360p / Audio), **Add**. The popup also lists
+(Best / 1080p / 720p / 480p / 360p / Audio), **Start download**. The popup also lists
 active jobs; the icon shows a live count badge.
 
 ## HTTP API (localhost only)
@@ -122,25 +134,32 @@ active jobs; the icon shows a live count badge.
 build.bat
 ```
 
-Produces `dist\GrabIt\GrabIt.exe` (one-dir build, ~200 MB with the PySide6
+Produces `dist\GrabIt\GrabIt.exe` (one-dir build, with the PySide6 and Qt WebEngine
 runtime bundled). Test with `dist\GrabIt\GrabIt.exe` (GUI) or
 `dist\GrabIt\GrabIt.exe --service` (headless).
 
-## Build the installer (.exe setup file)
+## Build and publish a release
 
-1. Run `build.bat` first.
-2. Install Inno Setup (free) — `winget install JRSoftware.InnoSetup`.
-   Note: winget may place it per-user at
-   `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe`.
-3. Compile:
+See [RELEASING.md](RELEASING.md) for local packaging, signing, and GitHub setup.
+Run the following in PowerShell after installing the build dependencies.
 
-```
-"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" installer.iss
+```powershell
+.\tools\build.ps1
+.\tools\signing.ps1 Sign
 ```
 
-Produces `output\GrabIt-Setup-1.0.0.exe` — a full Windows installer that
-bundles the app **and** the extension (in `extension\` next to the app, so
-you can Load-unpacked it straight from the install folder).
+The Windows installer, extension ZIP and signed update manifest go in
+`output\<version>\`. Setup installs GrabIt for the current Windows user.
+For manual extension installation, follow [the browser setup guide](extension/SETUP.txt).
+
+In **Settings → About GrabIt**, you can turn off automatic release checks
+or check manually. GrabIt requests approval before downloading an update.
+
+## Test
+
+Run `.venv\Scripts\python.exe -B -m unittest discover -s tests -v` from the
+project root. The tests use temporary directories, an offscreen Qt window
+and a local HTTP server.
 
 ## Layout
 
@@ -148,11 +167,12 @@ you can Load-unpacked it straight from the install folder).
 app/engine.py      multi-segment HTTP download engine (resume, 16-way)
 app/ytdlp.py       yt-dlp media downloads, per-job dirs, unique names
 app/api_server.py  localhost HTTP API (stdlib, threaded), auto-matching
-app/gui.py         PySide6 main window (dark theme, per-job stats)
+app/gui.py         PySide6 window and private Qt WebChannel bridge
+app/ui/            bundled desktop UI, themes and popup dialogs
 app/main.py        entry point (python -m app.main, --service flag)
 app/settings.py    settings.json + Windows autostart ("service") helpers
 entry.py           PyInstaller entry point
 build.bat          builds dist\GrabIt\GrabIt.exe
-installer.iss      Inno Setup script -> output\GrabIt-Setup-1.0.0.exe
+installer.iss      Inno Setup script -> versioned output directory
 extension/         MV3 Chrome/Edge extension (floating button + popup)
 ```
