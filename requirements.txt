@@ -1,5 +1,6 @@
 requests
 PySide6
-yt-dlp
+yt-dlp[default]==2026.12.12
+nodejs-wheel-binaries==24.19.0
 imageio-ffmpeg
 cryptography>=42

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GrabIt",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "icons": { "128": "icon.png" },
   "host_permissions": ["http://127.0.0.1/*"],
   "description": "Send file and media links to GrabIt and follow downloads from your browser.",

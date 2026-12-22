@@ -7,7 +7,6 @@ engine pause/resume does not apply to media jobs.
 from __future__ import annotations
 
 import os
-import shutil
 import time
 from pathlib import Path
 from typing import Callable, Optional
@@ -39,10 +38,7 @@ QUALITY_LABELS = {
 
 
 def ffmpeg_exe() -> str | None:
-    """PATH ffmpeg first, else the static binary bundled with imageio-ffmpeg."""
-    p = shutil.which("ffmpeg")
-    if p:
-        return p
+    """Prefer the FFmpeg binary shipped with GrabIt."""
     try:
         import imageio_ffmpeg
         exe = imageio_ffmpeg.get_ffmpeg_exe()
@@ -53,8 +49,15 @@ def ffmpeg_exe() -> str | None:
     return None
 
 
-def ffmpeg_available() -> bool:
-    return ffmpeg_exe() is not None
+def media_runtimes() -> dict:
+    """Avoid yt-dlp resolving every PATH entry, including blocked junctions."""
+    import nodejs_wheel
+
+    root = Path(nodejs_wheel.__file__).parent
+    node = root / ("node.exe" if os.name == "nt" else "bin/node")
+    if not node.is_file():
+        raise FileNotFoundError("GrabIt's media runtime is missing. Reinstall GrabIt.")
+    return {"node": {"path": str(node.absolute())}}
 
 
 def build_format(quality: str) -> str:
@@ -96,13 +99,13 @@ class MediaManager:
     def _run(self, dl: Download, quality: str) -> None:
         stop = dl._stop
         audio_only = HEIGHTS.get(quality) == "audio"
-        has_ff = ffmpeg_available()
+        ff = ffmpeg_exe()
 
         out_dir = Path(dl.dest_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
 
         fmt = build_format(quality)
-        if not has_ff and "+" in fmt:
+        if not ff and "+" in fmt:
             # no ffmpeg -> can't merge video+audio; use single-file format
             h = HEIGHTS.get(quality)
             fmt = f"best[height<={h}]/best" if h else "best"
@@ -134,6 +137,9 @@ class MediaManager:
         opts = {
             "outtmpl": str(out_dir / "%(title)s [%(id)s].%(ext)s"),
             "format": fmt,
+            "js_runtimes": media_runtimes(),
+            # Keep a fresh local timestamp for the completed-file check below.
+            "updatetime": False,
             "noplaylist": True,
             "quiet": True,
             "ratelimit": dl.meta.get("speed_limit") or None,
@@ -144,11 +150,10 @@ class MediaManager:
             "progress_hooks": [hook],
             "windowsfilenames": True,
         }
-        ff = ffmpeg_exe()
         if ff:
             opts["ffmpeg_location"] = ff
         if not audio_only:
-            if has_ff:
+            if ff:
                 opts["merge_output_format"] = "mp4"
         else:
             opts["postprocessors"] = [{

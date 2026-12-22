@@ -19,12 +19,12 @@ GrabIt puts direct links, browser downloads, and supported media pages in one qu
 
 ## Install on Windows
 
-| GrabIt v1.2.0                                                                                             | What to download                                                                                   |
+| GrabIt v1.2.1                                                                                             | What to download                                                                                   |
 | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [Windows installer](https://github.com/Dineth2006/grabit/releases/download/v1.2.0/GrabIt-Setup-1.2.0.exe) | Includes the desktop app, its runtime, and the browser extension files. Start here on x64 Windows. |
-| [Extension ZIP](https://github.com/Dineth2006/grabit/releases/download/v1.2.0/GrabIt-Extension-1.2.0.zip) | Optional separate copy for Chrome or Edge. Requires the desktop app.                               |
+| [Windows installer](https://github.com/Dineth2006/grabit/releases/download/v1.2.1/GrabIt-Setup-1.2.1.exe) | Includes the desktop app, its runtime, and the browser extension files. Start here on x64 Windows. |
+| [Extension ZIP](https://github.com/Dineth2006/grabit/releases/download/v1.2.1/GrabIt-Extension-1.2.1.zip) | Optional separate copy for Chrome or Edge. Requires the desktop app.                               |
 
-1. Run `GrabIt-Setup-1.2.0.exe` from the [official release](https://github.com/Dineth2006/grabit/releases/tag/v1.2.0). Setup installs for the current Windows user. No separate Python installation is needed.
+1. Run `GrabIt-Setup-1.2.1.exe` from the [official release](https://github.com/Dineth2006/grabit/releases/tag/v1.2.1). Setup installs for the current Windows user. No separate Python installation is needed.
 2. Launch **GrabIt** and press **Ctrl+N**. Paste a direct HTTP or HTTPS file link and confirm the destination.
 3. Select **Start download**. Open **Completed** when it finishes, then choose **Open file** or **Reveal**.
 
@@ -32,7 +32,7 @@ The default save folder is `%USERPROFILE%\Downloads\GrabIt`. Change it in **Sett
 
 > **Windows publisher warning**
 >
-> The v1.2.0 installer has no Windows publisher certificate, so Windows may show an unknown publisher warning. GrabIt separately verifies signed update information for in-app upgrades. See [Updates](#updates).
+> The v1.2.1 installer has no Windows publisher certificate, so Windows may show an unknown publisher warning. GrabIt separately verifies signed update information for in-app upgrades. See [Updates](#updates).
 
 ## Connect Chrome or Edge
 
@@ -96,7 +96,7 @@ After a successful transfer, GrabIt renames the partial file. If the target file
 
 ### Media pages
 
-For recognized media hosts, GrabIt passes the page URL to [yt-dlp](https://github.com/yt-dlp/yt-dlp). The desktop popup offers quality choices and audio-only extraction. FFmpeg handles merging and conversion. Available formats depend on the source.
+For recognized media hosts, GrabIt passes the page URL to [yt-dlp](https://github.com/yt-dlp/yt-dlp). The desktop popup offers quality choices and audio-only extraction. GrabIt includes [Node.js](assets/Node-LICENSE.txt) and yt-dlp’s matching JavaScript components for YouTube. The installed app uses its own runtime, so you don’t need to install Node.js or change your Windows PATH. FFmpeg handles merging and conversion. Available formats depend on the source.
 
 Media jobs support cancellation. The HTTP engine’s pause, resume, and segment controls apply to direct files. Browser-only sessions, expired links, or restricted media can prevent a download. Use GrabIt only for content you have permission to download.
 
@@ -129,6 +129,7 @@ The extension runs on HTTP and HTTPS pages to recognize links. It stores routing
 | Problem                                  | What to check                                                                                                                         |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | The extension says **App offline**       | Start GrabIt, reopen the popup, and check that `api_port.txt` exists. The [health check](#local-http-api) below tests the connection. |
+| YouTube reports WinError 448 | In **Settings → About GrabIt**, check for updates, install v1.2.1 or later, then retry the download. Leave Windows folder permissions unchanged. |
 | A download uses one thread               | The file may be small, its size unknown, or the server may not support ranges. Check **Transfer details**.                            |
 | A paused file starts over                | The server may have changed the file or omitted the information needed to resume safely.                                              |
 | A link expires or returns HTTP 403       | Get a fresh link from the source. If it requires a signed-in browser session, use the browser’s own download option.                  |
@@ -215,12 +216,12 @@ The build checks JavaScript syntax, runs tests, and creates the installer and ex
 The [release workflow](.github/workflows/release.yml) runs on version tags. A regular push to `master` does not publish an update.
 
 1. Set the same new version in [app/version.py](app/version.py) and [extension/manifest.json](extension/manifest.json).
-2. Test and commit the reviewed changes. An administrator can then publish a new tag. For example, for version `1.2.1` run the commands below from the intended release commit.
+2. Test and commit the reviewed changes. An administrator can then publish a new tag. For example, for version `1.2.2` run the commands below from the intended release commit.
 
    ```powershell
    git push origin master
-   git tag -a v1.2.1 -m "GrabIt 1.2.1"
-   git push origin v1.2.1
+   git tag -a v1.2.2 -m "GrabIt 1.2.2"
+   git push origin v1.2.2
    ```
 
 3. Follow the [Actions run](https://github.com/Dineth2006/grabit/actions/workflows/release.yml). The Windows job builds and tests both packages. The publish job uses the `release` environment’s `GRABIT_SIGNING_KEY` to sign the manifest and publishes all three assets.
