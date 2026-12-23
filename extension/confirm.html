@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Confirm download · GrabIt</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body class="confirmation">
+  <header><img src="icon.png" alt="" width="28" height="28"><span class="appname">GrabIt</span></header>
+  <main>
+    <h1 class="title">Download this file?</h1>
+    <div class="fileinfo">
+      <b id="name" dir="auto">Checking download…</b>
+      <div id="source"></div>
+      <div id="size"></div>
+    </div>
+    <p id="status" role="status">The browser download is paused. Closing this window leaves it paused.</p>
+    <div class="row">
+      <button disabled id="cancel">Cancel</button>
+      <div class="sp"></div>
+      <button disabled id="browser">Use browser</button>
+      <button disabled id="grabit" class="go">Download with GrabIt</button>
+    </div>
+  </main>
+  <script src="confirm.js"></script>
+</body>
+</html>

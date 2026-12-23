@@ -189,6 +189,7 @@ def _make_handler(api: ApiServer):
             """Reject requests that carry a non-extension Origin (web pages)."""
             o = self.headers.get("Origin") or ""
             if o and not o.lower().startswith("chrome-extension://"):
+                self.close_connection = True
                 self._json({"ok": False, "error": "forbidden origin"}, 403)
                 return False
             return True
@@ -246,6 +247,14 @@ def _make_handler(api: ApiServer):
                 self._json({"ok": False, "error": "bad json"}, 400)
                 return
 
+            if not isinstance(data, dict):
+                self._json({"ok": False, "error": "expected a JSON object"}, 400)
+                return
+            # Fail closed for older extension workers replaying browser history.
+            # This is a protocol check, not authentication of local processes.
+            if p in ("/api/add", "/api/resume") and data.get("intent") != "manual":
+                self._json({"ok": False, "error": "Manual request required. Reload the GrabIt extension."}, 403)
+                return
             if p == "/api/add":
                 if not api.rate.allow():
                     self._json({"ok": False,
@@ -259,12 +268,12 @@ def _make_handler(api: ApiServer):
                 if kind not in ("file", "media"):
                     kind = "media" if looks_like_media(url) else "file"
                 dest = data.get("dest") or str(api.mgr.dest_dir)
+                meta = {"source": self.headers.get("Origin") or "local-api"}
                 if kind == "media":
                     dl = api.media.add(url, quality=data.get("quality", "best"),
                                        dest_dir=dest,
-                                       filename=data.get("filename", ""))
+                                       filename=data.get("filename", ""), meta=meta)
                 else:
-                    meta = {}
                     referer = (data.get("referer") or "").strip()
                     if referer:
                         meta["referer"] = referer
@@ -274,7 +283,7 @@ def _make_handler(api: ApiServer):
                             "filename": dl.filename})
             elif p in ("/api/pause", "/api/resume", "/api/cancel", "/api/remove"):
                 did = data.get("id", "")
-                fn = getattr(api.mgr, p.split("/")[1])
+                fn = getattr(api.mgr, p.rsplit("/", 1)[1])
                 if p == "/api/cancel" and api.mgr.get(did) and api.mgr.get(did).is_media:
                     api.media.cancel(did)
                 else:

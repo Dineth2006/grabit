@@ -29,10 +29,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     try {
       if (msg.type === "ping") {
         sendResponse({ ok: true, port: await findPort() });
+      } else if (msg.type === "decide") {
+        sendResponse(await decide(msg, sender));
       } else if (msg.type === "add") {
+        if (sender.id !== chrome.runtime.id || msg.intent !== "manual")
+          throw new Error("Use Start download in the updated GrabIt extension.");
         const port = await findPort();
         if (!port) throw new Error("GrabIt app is not running");
         const res = await api(port, "/api/add", {
+          intent: "manual",
           url: msg.url,
           kind: msg.kind,           // "file" | "media" | undefined -> auto
           quality: msg.quality,
@@ -45,24 +50,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       } else if (msg.type === "list") {
         const port = await findPort();
         sendResponse(port ? await api(port, "/api/list") : { ok: false, error: "app not running" });
-      } else if (msg.type === "routeSite") {
-        const { route_sites } = await chrome.storage.local.get("route_sites");
-        const sites = new Set(route_sites || []);
-        if (msg.host) {
-          sites.add(msg.host);
-          if (sites.size > 50) sites.delete(sites.values().next().value);
-        }
-        await chrome.storage.local.set({ route_sites: [...sites] });
-        sendResponse({ ok: true });
-      } else if (msg.type === "getRoute") {
-        const cfg = await chrome.storage.local.get(["route_all", "route_sites"]);
-        sendResponse({ ok: true, all: !!cfg.route_all, sites: cfg.route_sites || [] });
-      } else if (msg.type === "setRoute") {
-        await chrome.storage.local.set({
-          ...(typeof msg.all === "boolean" ? {route_all:msg.all} : {}),
-          ...(msg.sites !== undefined ? { route_sites: msg.sites } : {}),
-        });
-        sendResponse({ ok: true });
       }
     } catch (e) {
       sendResponse({ ok: false, error: e.message });
@@ -85,27 +72,82 @@ async function updateBadge() {
 chrome.action.onClicked.addListener(() => { /* popup handles it */ });
 setInterval(updateBadge, 4000);
 
-// ---- catch-all: route real browser file downloads through GrabIt ----
-chrome.downloads.onCreated.addListener((item) => {
-  (async () => {
-    try {
-      if (!item.url || !/^https?:/i.test(item.url)) return;   // skip blob/data/chrome
-      const cfg = await chrome.storage.local.get(["route_all", "route_sites"]);
-      const sites = cfg.route_sites || [];
-      if (!cfg.route_all && !sites.length) return;
-      let host;
-      try { host = new URL(item.url).hostname; } catch { return; }
-      if (!cfg.route_all && !sites.some(s => host === s || host.endsWith("." + s))) return;
-      const port = await findPort();
-      if (!port) return;   // GrabIt not running -> let the browser keep the download
-      const referer = item.referrer || "";
-      const fname = (item.filename || "").split(/[\\/]/).pop() || "";
-      const res = await api(port, "/api/add",
-        { url: item.url, kind: "file", filename: fname, referer });
-      if (res && res.ok) {
-        await chrome.downloads.cancel(item.id);
-        updateBadge();
-      }
-    } catch { /* keep the browser download */ }
-  })();
+// The browser can replay old onCreated events when it loads its history.
+// Only pause a fresh live transfer. Never submit anything from this listener.
+const handling = new Set();
+const pendingKey = id => "approval-" + id;
+const promptUrl = id => chrome.runtime.getURL("confirm.html?id=" + id);
+
+function eligible(item) {
+  return item && item.state === "in_progress" && !item.incognito &&
+    !item.byExtensionId && !item.endTime && item.danger === "safe" &&
+    /^https?:\/\//i.test(item.url) && (!item.finalUrl || /^https?:\/\//i.test(item.finalUrl));
+}
+
+async function lookup(id) {
+  return (await chrome.downloads.search({ id }))[0];
+}
+
+chrome.downloads.onCreated.addListener(async item => {
+  const age = Date.now() - Date.parse(item.startTime);
+  if (!eligible(item) || item.paused || !(age >= 0 && age < 10000) || handling.has(item.id)) return;
+  const id = item.id;
+  const key = pendingKey(id);
+  handling.add(id);
+  try {
+    if ((await chrome.storage.local.get("askBeforeDownload")).askBeforeDownload === false) return;
+    if ((await chrome.storage.session.get(key))[key]) return;
+    const current = await lookup(id);
+    if (!eligible(current) || current.paused || current.startTime !== item.startTime ||
+        current.url !== item.url || Date.now() - Date.parse(current.startTime) >= 10000) return;
+    await chrome.downloads.pause(id);
+    await chrome.storage.session.set({ [key]: current.startTime });
+    await chrome.windows.create({ type: "popup", url: promptUrl(id), width: 490, height: 385 });
+  } catch {
+    // Fast files may already have finished. Never auto-start a fallback.
+    // A paused item remains available in the browser's downloads list.
+  } finally {
+    handling.delete(id);
+  }
 });
+
+chrome.downloads.onChanged.addListener(delta => {
+  if ((delta.state && delta.state.current !== "in_progress") || delta.paused?.current === false)
+    chrome.storage.session.remove(pendingKey(delta.id));
+});
+
+async function decide({ id, choice }, sender) {
+  if (!Number.isInteger(id) || sender.id !== chrome.runtime.id || sender.url !== promptUrl(id) ||
+      !["cancel", "browser", "grabit"].includes(choice) || handling.has(id))
+    throw new Error("Invalid or duplicate decision.");
+  handling.add(id);
+  const key = pendingKey(id);
+  try {
+    const start = (await chrome.storage.session.get(key))[key];
+    if (!start) throw new Error("This request is no longer active.");
+    const port = choice === "grabit" && await findPort();
+    if (choice === "grabit" && !port) throw new Error("Open GrabIt first or choose Use browser.");
+    const item = await lookup(id);
+    if (!eligible(item) || !item.paused || item.startTime !== start)
+      throw new Error("This download changed. Check your browser downloads.");
+    if (choice === "grabit") {
+      // Consume before posting. An uncertain response must never cause a retry.
+      await chrome.storage.session.remove(key);
+      const result = await api(port, "/api/add", {
+        intent: "manual", kind: "file", url: item.url,
+        filename: item.filename?.split(/[\\/]/).pop() || "", referer: item.referrer || "",
+      });
+      if (!result.ok) throw new Error("GrabIt declined the request. Check your browser downloads.");
+      try { await chrome.downloads.cancel(id); }
+      catch { throw new Error("Sent to GrabIt. Check the paused browser copy before continuing."); }
+    } else if (choice === "browser") {
+      await chrome.downloads.resume(id);
+    } else {
+      await chrome.downloads.cancel(id);
+    }
+    await chrome.storage.session.remove(key);
+    return { ok: true };
+  } finally {
+    handling.delete(id);
+  }
+}

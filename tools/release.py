@@ -22,7 +22,7 @@ def package():
         raise ValueError("Extension and desktop versions must agree")
     with ZipFile(OUT / f"GrabIt-Extension-{version}.zip", "w", ZIP_DEFLATED) as archive:
         for name in ("background.js", "content.js", "content.css", "popup.js", "popup.html",
-                     "popup.css", "manifest.json", "icon.png", "InterVariable.ttf", "OFL.txt"):
+                     "popup.css", "confirm.html", "confirm.js", "manifest.json", "icon.png", "InterVariable.ttf", "OFL.txt"):
             archive.write(root / name, name)
 
 

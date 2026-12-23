@@ -1,5 +1,5 @@
 // GrabIt browser popup. Talks to the background service worker,
-// which proxies the local app API (ping / add / list / route settings).
+// which proxies the local app API (ping / add / list).
 const $ = (id) => document.getElementById(id);
 
 function send(msg) {
@@ -126,32 +126,17 @@ async function refreshJobs() {
     .join("");
 }
 
-// ---------- routing ----------
-
-let route = { all: false, sites: [] };
-
-function paintChips() {
-  const box = $("chips");
-  box.innerHTML = route.sites
-    .map(
-      (s) =>
-        `<span class="chip">${esc(s)}<button data-site="${esc(s)}" title="Stop routing ${esc(s)}">×</button></span>`,
-    )
-    .join("");
-  box.querySelectorAll("button").forEach((b) => {
-    b.onclick = async () => {
-      route.sites = route.sites.filter((x) => x !== b.dataset.site);
-      await send({ type: "setRoute", sites: route.sites });
-      paintChips();
-      toast("Stopped routing " + b.dataset.site, true);
-    };
-  });
-}
-
 // ---------- init ----------
 
 async function init() {
   $("ver").textContent = chrome.runtime.getManifest().version;
+  const detect = $("detect");
+  detect.checked = (await chrome.storage.local.get("askBeforeDownload")).askBeforeDownload !== false;
+  detect.disabled = false;
+  detect.onchange = async () => {
+    await chrome.storage.local.set({ askBeforeDownload: detect.checked });
+    toast(detect.checked ? "Confirmation enabled" : "Manual links only", true);
+  };
   applyTheme((await chrome.storage.local.get("theme")).theme);
   systemDark.onchange = async () =>
     applyTheme((await chrome.storage.local.get("theme")).theme);
@@ -167,7 +152,8 @@ async function init() {
   } catch {}
   if (tabUrl) $("url").value = tabUrl;
 
-  $("add").onclick = async () => {
+  const start = async (event) => {
+    if (!event.isTrusted || event.repeat) return;
     const url = $("url").value.trim();
     if (!/^https?:\/\//i.test(url) || !$("url").validity.valid)
       return toast("Enter an HTTP or HTTPS link", false);
@@ -180,6 +166,7 @@ async function init() {
     }
     const res = await send({
       type: "add",
+      intent: "manual",
       url: source || url,
       kind: source ? "media" : undefined,
       quality,
@@ -193,35 +180,10 @@ async function init() {
       toast("✗ " + ((res && res.error) || "failed to reach GrabIt"), false);
     }
   };
+  $("add").onclick = start;
   $("url").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") $("add").click();
+    if (e.key === "Enter") start(e);
   });
-
-  const config = await send({ type: "getRoute" });
-  if (config?.ok) route = config;
-  $("routeAll").checked = !!route.all;
-  paintChips();
-  $("routeAll").onchange = async () => {
-    route.all = $("routeAll").checked;
-    await send({ type: "setRoute", all: route.all });
-    toast(route.all ? "Routing all downloads" : "Route-all off", true);
-  };
-  $("routeSite").onclick = async () => {
-    let host = "";
-    try {
-      host = new URL(tabUrl).hostname;
-    } catch {}
-    if (!host || host.startsWith("127.")) {
-      toast("Open a web page first", false);
-      return;
-    }
-    if (!route.sites.includes(host)) route.sites.push(host);
-    await send({ type: "routeSite", host });
-    const r = await send({ type: "getRoute" });
-    route.sites = (r && r.sites) || route.sites;
-    paintChips();
-    toast("Routing " + host, true);
-  };
 
   refreshJobs();
   setInterval(refreshJobs, 2500);

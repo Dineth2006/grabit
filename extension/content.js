@@ -78,7 +78,7 @@
     const b = document.createElement("button");
     b.id = cls === "primary" ? "gi-go" : "gi-alt";
     b.textContent = text;
-    b.onclick = fn;
+    b.onclick = (event) => { if (event.isTrusted) fn(); };
     pill.appendChild(b);
     return b;
   }
@@ -112,14 +112,11 @@
       label("Sending…");
       pill.classList.add("busy");
       const res = await sendToBackground({
-        type: "add", url: p.href, kind: p.kind, filename: p.filename,
+        type: "add", intent: "manual", url: p.href, kind: p.kind, filename: p.filename,
         referer: location.href,
       });
       if (pill !== current) return;
       if (res && res.ok) {
-        // IDM-style: once you grab a file here, route future downloads
-        // from this site through GrabIt automatically.
-        sendToBackground({ type: "routeSite", host: location.hostname });
         label("✓ Sent to GrabIt"); setTimeout(hide, 1400);
       }
       else { label("✗ " + (res && res.error || "failed")); setTimeout(hide, 2500); }
@@ -132,6 +129,7 @@
 
   // ---- intercept anchor clicks ----
   document.addEventListener("click", (e) => {
+    if (!e.isTrusted) return;
     const a = e.target.closest ? e.target.closest("a[href]") : null;
     if (!a) return;
     let href;
@@ -156,6 +154,7 @@
 
   // ---- intercept video clicks (IDM does this too) ----
   document.addEventListener("click", (e) => {
+    if (!e.isTrusted) return;
     const v = e.target.closest ? e.target.closest("video") : null;
     if (!v || !v.src || !v.src.startsWith("blob:")) {
       if (v && v.src && FILE_RE.test(v.src)) {

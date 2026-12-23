@@ -67,11 +67,8 @@ header,
 footer,
 .row,
 .jobshead,
-.switchrow,
 .top,
 .meta,
-.chips,
-.chip,
 .logo {
   display: flex;
   align-items: center;
@@ -154,16 +151,11 @@ input::placeholder {
   outline: 1px solid var(--accent);
   outline-offset: -1px;
 }
-.row,
-.sitebtn {
+.row {
   margin-top: 10px;
 }
-.sitebtn {
-  width: 100%;
-}
 button,
-select,
-.switch {
+select {
   cursor: pointer;
 }
 button:hover {
@@ -193,58 +185,6 @@ footer,
 .empty {
   font-size: 10px;
   color: var(--sub);
-}
-.switch input {
-  appearance: none;
-  cursor: pointer;
-  display: block;
-  margin: 0;
-  padding: 2px;
-  width: 32px;
-  height: 18px;
-  border: none;
-  border-radius: 12px;
-  background: var(--muted);
-}
-.switch input:after {
-  content: "";
-  display: block;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--ink);
-}
-.switch input:checked {
-  background: var(--blue);
-}
-.switch input:checked:after {
-  margin-left: auto;
-}
-.chips {
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 10px;
-  max-height: 65px;
-  overflow: auto;
-}
-.chips:empty {
-  display: none;
-}
-.chip {
-  background: var(--tint);
-  color: var(--accent);
-  font-size: 10px;
-  padding-left: 8px;
-  border-radius: 5px;
-  overflow-wrap: anywhere;
-}
-.chip button {
-  background: none;
-  color: inherit;
-  border: 0;
-  height: 24px;
-  padding: 0 7px;
-  font-size: 14px;
 }
 .jobshead,
 .meta,
@@ -358,9 +298,22 @@ main {
 #jobs {
   max-height: 146px;
 }
-.chips {
-  max-height: 34px;
-}
 header {
   padding-block: 12px;
 }
+
+.detect { display: flex; align-items: center; gap: 14px; cursor: pointer; }
+.detect input { appearance: none; padding: 2px; width: 34px; height: 19px; border: none; background: var(--muted); border-radius: 20px; cursor: pointer; }
+.detect input::before { content: ""; display: block; background: var(--bg); border-radius: 50%; width: 15px; height: 15px; }
+.detect input:checked { background: var(--blue); }
+.detect input:checked::before { transform: translateX(15px); }
+.confirmation { width: auto; }
+.confirmation main { padding: 20px; }
+.confirmation .fileinfo { padding: 14px; background: var(--soft); border: 1px solid var(--line); border-radius: 9px; overflow-wrap: anywhere; }
+.confirmation #name { display: block; font-size: 14px; max-height: 65px; overflow: auto; }
+.confirmation #source { color: var(--accent); margin: 5px 0; }
+.confirmation #size, .confirmation #status { color: var(--sub); }
+.confirmation #status { min-height: 36px; }
+.confirmation button:disabled { opacity: .55; cursor: default; }
+.confirmation .row { flex-wrap: wrap; }
+html:has(.confirmation) { width: 100%; }

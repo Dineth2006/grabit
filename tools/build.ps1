@@ -30,6 +30,10 @@ foreach ($file in (Get-ChildItem extension/*.js,app/ui/*.js)) {
     & node --check $file.FullName
     if ($LASTEXITCODE) { throw "Syntax check failed for $file" }
 }
+foreach ($test in (Get-ChildItem tests/*.cjs)) {
+    & node $test.FullName
+    if ($LASTEXITCODE) { throw "Extension checks failed: $test" }
+}
 Invoke-PythonStep -m unittest discover -s tests -v
 Invoke-PythonStep -m tools.release package
 Invoke-PythonStep -m PyInstaller --noconfirm --distpath build/release/dist --workpath build/release/work GrabIt.spec

@@ -48,24 +48,13 @@
       </div>
 
       <div class="card">
-        <div class="switchrow">
-          <div class="t">
-            <b>Route all downloads</b>
-            <span>Send every browser download to GrabIt</span>
-          </div>
-          <label class="switch">
-            <input
-              type="checkbox"
-              id="routeAll"
-              aria-label="Route all downloads"
-            />
-            <span class="tr"></span>
-          </label>
-        </div>
-        <button id="routeSite" class="side sitebtn">
-          + Route this site's downloads
-        </button>
-        <div id="chips" class="chips"></div>
+        <label class="detect">
+          <span class="t">
+            <b>Ask before downloading</b>
+            <span>Pause new browser downloads and let me choose. Turn off for manual links only.</span>
+          </span>
+          <input id="detect" type="checkbox" disabled />
+        </label>
       </div>
 
       <div class="jobshead">

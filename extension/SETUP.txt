@@ -9,7 +9,8 @@ Connect GrabIt to Chrome or Edge
 After a desktop update, return to the extensions page and click Reload on
 GrabIt to use the new bundled files. Keep the installation folder in place.
 
-The extension offers download links to the local GrabIt app. Sending a link
-also enables routing for that site. Remove a site using the x in the popup.
-Route all downloads is optional. Disable or remove the extension from your
-browser before uninstalling GrabIt.
+Ask before downloading pauses eligible new browser transfers. Choose
+Download with GrabIt, Use browser or Cancel for each file. Closing the
+window leaves it paused. Switch detection off in the popup for manual
+links only. The browser can receive some data before it reports a download.
+Disable or remove the extension before uninstalling GrabIt.
