@@ -9,10 +9,27 @@ import yt_dlp
 from yt_dlp_ejs.yt import solver
 
 from app.engine import Download, State
-from app.ytdlp import MediaManager
+from app.ytdlp import MediaManager, media_template
 
 
 class MediaTests(unittest.TestCase):
+    def test_signed_cdn_names_and_long_titles(self):
+        folder = Path.cwd() / "Downloads" / "100% complete" / "78694d90fcd8"
+        cdn = "https://scontent.example.cdninstagram.com/" + "a" * 110 + ".mp4?token=private"
+        for url in (cdn, "https://example.org/video"):
+            opts = {"outtmpl": media_template(folder, url), "windowsfilenames": True}
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = {"title": "\U0001F3AC" * 180, "id": cdn, "ext": "mp4"}
+                path = Path(ydl.prepare_filename(info))
+                self.assertEqual(path.parent, folder)
+                self.assertNotIn("private", path.name)
+                if url == cdn:
+                    self.assertEqual(path.name, "Instagram video [78694d90fcd8].mp4")
+                part = str(path) + ".part-Frag123456"
+                self.assertLess(len(part.encode("utf-16-le")) // 2, 260)
+                self.assertNotEqual(ydl.prepare_filename(dict(info, playlist_index=1)),
+                                    ydl.prepare_filename(dict(info, playlist_index=2)))
+
     def test_blocked_path_entry_does_not_break_runtime_discovery(self):
         blocked = os.path.abspath("blocked-junction")
         search_path = blocked + os.pathsep + os.environ.get("PATH", "")

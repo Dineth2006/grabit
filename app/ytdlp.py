@@ -7,10 +7,10 @@ engine pause/resume does not apply to media jobs.
 from __future__ import annotations
 
 import os
-from urllib.parse import urlparse
 import time
 from pathlib import Path
 from typing import Callable, Optional
+from urllib.parse import urlparse
 
 import yt_dlp
 from yt_dlp.utils import DownloadCancelled
@@ -68,6 +68,27 @@ def build_format(quality: str) -> str:
     if h is None:
         return "bestvideo+bestaudio/best"
     return f"bestvideo[height<={h}]+bestaudio/best[height<={h}]/best"
+
+
+def media_template(job_dir: Path, url: str) -> str:
+    """Leave space for Windows temporary, fragment and merge suffixes."""
+    host = urlparse(url).hostname or ""
+    # Generic extraction can use a signed CDN URL for both title and ID.
+    # Never include those opaque values in a local filename.
+    if host.endswith((".cdninstagram.com", ".fbcdn.net")):
+        label = "Instagram video" if host.endswith(".cdninstagram.com") else "Media"
+        stem = f"{label} [{job_dir.name}]"
+    else:
+        # A Unicode code point can take two Windows UTF-16 code units.
+        units = len(str(job_dir.absolute()).encode("utf-16-le")) // 2
+        budget = min(96, (259 - units - 48) // 2)
+        if budget < 16:
+            stem = "media-%(autonumber)s"
+        else:
+            id_chars = min(24, budget // 3)
+            stem = f"%(title).{budget - id_chars}s [%(id).{id_chars}s]"
+    # Different playlist entries can share the same shortened title and ID.
+    return str(job_dir).replace("%", "%%") + os.sep + "%(playlist_index&{} - |)s" + stem + ".%(ext)s"
 
 
 class MediaManager:
@@ -137,7 +158,6 @@ class MediaManager:
 
         outputs = []
         opts = {
-            "outtmpl": str(out_dir / "%(title)s [%(id)s].%(ext)s"),
             "format": fmt,
             "js_runtimes": media_runtimes(),
             # Record actual final files after conversion or merging, including carousels.
@@ -168,7 +188,7 @@ class MediaManager:
             # unique per-job subdir -> yt-dlp never sees stale same-name files
             job_dir = out_dir / dl.id
             job_dir.mkdir(parents=True, exist_ok=True)
-            opts["outtmpl"] = str(job_dir / "%(title)s [%(id)s].%(ext)s")
+            opts["outtmpl"] = media_template(job_dir, dl.url)
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(dl.url, download=True)
                 if info and info.get("_type") == "playlist":
