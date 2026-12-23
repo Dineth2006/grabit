@@ -1483,3 +1483,25 @@ textarea + * {
 #popup.small .updateActions .primary {
   margin: 0;
 }
+
+.browserList {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  margin: 15px 0 10px;
+  overflow: hidden;
+}
+.integrationRow { padding: 9px 12px; min-height: 54px; background: var(--soft); gap: 12px; }
+.integrationRow + .integrationRow { border-top: 1px solid var(--line); }
+.browserMark { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 9px; font-weight: 600; color: var(--accent); background: var(--tint); }
+.browserName { flex: 1; }
+.browserName small { display: block; margin-top: 2px; color: var(--sub); font-size: 10px; }
+.connectionLabel { font-size: 11px; margin-left: auto; }
+.connectionLabel.green::before, .connectionLabel.amber::before { content: "●"; margin-right: 6px; font-size: 9px; }
+.integrationRow button, .manualHead button { height: 30px; font-size: 11px; }
+.extensionPath { overflow-wrap: anywhere; padding: 10px 12px; background: var(--soft); border-radius: 6px; user-select: text; }
+@media (max-width: 1080px) {
+  .integrationRow { gap: 6px; padding: 9px; }
+  .integrationRow button, .manualHead button { padding-inline: 8px; }
+  .settingsBody nav { padding-right: 8px; }
+  .settingsBody nav button { padding-inline: 6px; font-size: 11px; }
+}

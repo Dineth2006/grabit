@@ -44,7 +44,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Messages]
 SetupWindowTitle=GrabIt   -   Setup
 FinishedHeadingLabel=GrabIt is ready
-FinishedLabel=Your download manager and browser extension files are installed. Open the extension folder for instructions to connect Chrome or Edge.
+FinishedLabel=GrabIt is installed. You can connect more browsers later in Settings > Browser integration.
 SelectTasksLabel2=Choose how you want to access GrabIt.
 ButtonInstall=&Install GrabIt
 ButtonFinish=&Done
@@ -55,6 +55,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Files]
 Source: "{#AppSource}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion
+Source: "build\grabit-bundle.json"; DestDir: "{app}\extension"; Flags: ignoreversion
 Source: "extension\OFL.txt"; DestDir: "{app}\_internal\app\fonts"; Flags: ignoreversion
 
 [Icons]
@@ -63,11 +64,67 @@ Name: "{group}\Browser extension"; Filename: "{app}\extension"
 Name: "{autodesktop}\GrabIt"; Filename: "{app}\GrabIt.exe"; Tasks: desktopicon
 
 [Run]
+Filename: "{app}\GrabIt.exe"; Parameters: "--browser-setup {code:SelectedBrowsers}"; Flags: nowait skipifsilent runasoriginaluser; Check: HasBrowserChoices
+Filename: "{app}\extension"; Flags: shellexec skipifsilent; Check: ManualFolder
 Filename: "{app}\GrabIt.exe"; Description: "Launch GrabIt"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\extension"; Description: "Open the browser extension folder"; Flags: shellexec postinstall skipifsilent unchecked
 Filename: "{app}\GrabIt.exe"; Flags: nowait skipifnotsilent; Check: IsUpdate
 
 [Code]
+var
+  BrowserPage: TInputOptionWizardPage;
+  BrowserKeys: TStringList;
+
+function RegisteredBrowser(Root: Integer; Exe: String): Boolean;
+var P: String;
+begin
+  Result := RegQueryStringValue(Root, 'Software\Microsoft\Windows\CurrentVersion\App Paths\' + Exe, '', P)
+            and (CompareText(ExtractFileName(RemoveQuotes(P)), Exe) = 0) and FileExists(RemoveQuotes(P));
+end;
+
+function BrowserFile(Rel: String): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{localappdata}\') + Rel) or
+            FileExists(ExpandConstant('{localappdata}\Programs\') + Rel) or
+            FileExists(ExpandConstant('{commonpf64}\') + Rel) or
+            FileExists(ExpandConstant('{commonpf32}\') + Rel);
+end;
+
+procedure AddBrowser(Key, Name, Rel, Exe: String);
+var Found: Boolean;
+begin
+  Found := BrowserFile(Rel);
+  if Exe = '' then
+    Found := Found or BrowserFile(ExtractFilePath(Rel) + 'opera.exe')
+  else
+    Found := Found or RegisteredBrowser(HKCU, Exe) or RegisteredBrowser(HKLM64, Exe)
+                   or RegisteredBrowser(HKLM32, Exe);
+  if Found then begin
+    BrowserKeys.Add(Key);
+    BrowserPage.Add(Name + '   -   Detected');
+  end;
+end;
+
+function SelectedBrowsers(Param: String): String;
+var I: Integer;
+begin
+  Result := '';
+  for I := 0 to BrowserKeys.Count - 1 do
+    if BrowserPage.Values[I] then begin
+      if Result <> '' then Result := Result + ',';
+      Result := Result + BrowserKeys[I];
+    end;
+end;
+
+function HasBrowserChoices: Boolean;
+begin
+  Result := SelectedBrowsers('') <> '';
+end;
+
+function ManualFolder: Boolean;
+begin
+  Result := BrowserPage.Values[BrowserKeys.Count];
+end;
+
 function IsUpdate: Boolean;
 var I: Integer;
 begin
@@ -139,6 +196,14 @@ begin
   WizardForm.FinishedHeadingLabel.Font.Name := 'Segoe UI Semibold';
   Page := CreateCustomPage(wpWelcome, 'Welcome to GrabIt', 'Version {#MyAppVersion}   /   Windows');
   AddFeature(Page, 10, '01', 'Desktop download manager', 'Queue files, schedule transfers and follow each connection.');
-  AddFeature(Page, 74, '02', 'Browser extension', 'Connect Chrome or Edge after setup. You decide which downloads to send.');
+  AddFeature(Page, 74, '02', 'Browser extension', 'Choose browsers to connect. You decide which downloads to send.');
   AddFeature(Page, 138, '03', 'Updates on your terms', 'GrabIt checks for new releases and asks before downloading an update.');
+  BrowserKeys := TStringList.Create;
+  BrowserPage := CreateInputOptionPage(wpSelectTasks, 'Browser integration',
+    'Choose where to set up GrabIt.',
+    'Setup opens a guide in each selected browser. Finish installation in the browser. Leave everything unchecked to skip this step.', False, False);
+  #include "build\browsers.iss"
+  if BrowserKeys.Count = 0 then
+    BrowserPage.SubCaptionLabel.Caption := 'No supported browser detected. Use manual installation for other Chromium browsers or connect later in Settings.';
+  BrowserPage.Add('Manual installation   -   Open the extension folder');
 end;

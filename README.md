@@ -19,12 +19,12 @@ GrabIt puts direct links, browser downloads, and supported media pages in one qu
 
 ## Install on Windows
 
-| GrabIt v1.2.4                                                                                             | What to download                                                                                   |
+| GrabIt v1.3.0                                                                                             | What to download                                                                                   |
 | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [Windows installer](https://github.com/Dineth2006/grabit/releases/download/v1.2.4/GrabIt-Setup-1.2.4.exe) | Includes the desktop app, its runtime, and the browser extension files. Start here on x64 Windows. |
-| [Extension ZIP](https://github.com/Dineth2006/grabit/releases/download/v1.2.4/GrabIt-Extension-1.2.4.zip) | Optional separate copy for Chrome or Edge. Requires the desktop app.                               |
+| [Windows installer](https://github.com/Dineth2006/grabit/releases/download/v1.3.0/GrabIt-Setup-1.3.0.exe) | Includes the desktop app, its runtime, and the browser extension files. Start here on x64 Windows. |
+| [Extension ZIP](https://github.com/Dineth2006/grabit/releases/download/v1.3.0/GrabIt-Extension-1.3.0.zip) | Optional separate copy for Chrome or Edge. Requires the desktop app.                               |
 
-1. Run `GrabIt-Setup-1.2.4.exe` from the [official release](https://github.com/Dineth2006/grabit/releases/tag/v1.2.4). Setup installs for the current Windows user. No separate Python installation is needed.
+1. Run `GrabIt-Setup-1.3.0.exe` from the [official release](https://github.com/Dineth2006/grabit/releases/tag/v1.3.0). Setup installs for the current Windows user. No separate Python installation is needed.
 2. Launch **GrabIt** and press **Ctrl+N**. Paste a direct HTTP or HTTPS file link and confirm the destination.
 3. Select **Start download**. Open **Completed** when it finishes, then choose **Open file** or **Reveal**.
 
@@ -32,14 +32,22 @@ The default save folder is `%USERPROFILE%\Downloads\GrabIt`. Change it in **Sett
 
 > **Windows publisher warning**
 >
-> The v1.2.4 installer has no Windows publisher certificate, so Windows may show an unknown publisher warning. GrabIt separately verifies signed update information for in-app upgrades. See [Updates](#updates).
+> The v1.3.0 installer has no Windows publisher certificate, so Windows may show an unknown publisher warning. GrabIt separately verifies signed update information for in-app upgrades. See [Updates](#updates).
 
-## Connect Chrome or Edge
+## Connect a browser
+
+### Guided setup
+
+Select any detected browsers on the **Browser integration** page in Setup. Leave everything unchecked to skip this step. Setup opens a guide in each selected browser so you can approve installation. It checks standard Windows locations for Chrome, Edge, Brave, Opera, Opera GX and Vivaldi.
+
+For a new browser later, open **Settings → Browser integration → Rescan** and choose **Connect**. On Chromium 116 or later, open the extension popup and use **Reconnect** to refresh status. If the browser appears under the wrong name, choose it in the popup. Status reflects the last report per browser and expires after approximately 95 seconds. **Manage** opens extension details and **Repair** requests a reload when the popup and confirmation windows are closed. If the extension is missing or disabled, use the guide.
+
+### Manual installation
 
 The extension is optional. Setup copies its files to your PC. You enable it in each browser where you want to use it.
 
-1. Start GrabIt. On the last setup screen, select **Open the browser extension folder**, or open `%LOCALAPPDATA%\Programs\GrabIt\extension` if you used the default install location.
-2. Go to `chrome://extensions` in Chrome or `edge://extensions` in Edge.
+1. Start GrabIt. Choose **Manual installation** in Setup, use **Open folder** in Browser integration, or open `%LOCALAPPDATA%\Programs\GrabIt\extension` if you used the default install location.
+2. Go to `chrome://extensions` in Chrome or `edge://extensions` in Edge. Other compatible browsers have an extensions manager in their menu.
 3. Turn on **Developer mode**, select **Load unpacked**, and choose the folder containing `manifest.json`. If you downloaded the ZIP separately, extract it to a permanent folder first.
 4. Pin GrabIt to the toolbar. Open the popup and look for the green **Connected** indicator. Refresh any tabs that were open before installation.
 
@@ -106,9 +114,9 @@ For recognized media hosts, GrabIt passes the page URL to [yt-dlp](https://githu
 
 Media jobs support cancellation. The HTTP engine’s pause, resume, and segment controls apply to direct files. Browser-only sessions, expired links, or restricted media can prevent a download. Use GrabIt only for content you have permission to download.
 
-In v1.2.4, GrabIt checks URLs against yt-dlp’s site extractors and recognizes HLS (`.m3u8`) and DASH (`.mpd`) links. When a single URL returns an HTML page, choose **Find media** in the desktop download dialog to look for embedded audio or video, or leave **Save HTML** selected to save the page itself. Direct file links still use the HTTP engine. DRM-protected streams are unsupported.
+GrabIt checks URLs against yt-dlp’s site extractors and recognizes HLS (`.m3u8`) and DASH (`.mpd`) links. When a single URL returns an HTML page, choose **Find media** in the desktop download dialog to look for embedded audio or video, or leave **Save HTML** selected to save the page itself. Direct file links still use the HTTP engine. DRM-protected streams are unsupported.
 
-**Instagram Reels in v1.2.4**. Try the post link first. If Instagram returns no media, open that exact post in Chrome or Edge, sign in if needed, play the Reel and select **Start download** in the GrabIt toolbar popup. Reload the extension and refresh the tab after upgrading. The extension looks for a matching video URL on the page and sends it to the local app without reading browser cookies. Like other download links, this URL may be temporary and is stored in local history. If it expires, start again from the post. Some posts expose no usable video even when playback works.
+**Instagram Reels in v1.3.0**. Try the post link first. If Instagram returns no media, open that exact post in Chrome or Edge, sign in if needed, play the Reel and select **Start download** in the GrabIt toolbar popup. Reload the extension and refresh the tab after upgrading. The extension looks for a matching video URL on the page and sends it to the local app without reading browser cookies. Like other download links, this URL may be temporary and is stored in local history. If it expires, start again from the post. Some posts expose no usable video even when playback works.
 
 ## Updates
 
@@ -118,7 +126,7 @@ The packaged desktop app checks [GitHub Releases](https://github.com/Dineth2006/
 2. If a newer stable version exists, choose **Later** or **Download and install**. GrabIt waits for approval before downloading the installer.
 3. After approval, GrabIt checks the installer’s size and SHA-256 digest against the signed release information. Pause active transfers or let them finish before installing.
 
-The background-only service does not display update prompts. Open the desktop window to check for updates. For an unpacked extension, click **Reload** on the browser’s extensions page after updating the bundled files. If you installed from a separate ZIP, replace that copy with the new extracted files first.
+The background-only service does not display update prompts. Open the desktop window to check for updates. Upgrading from 1.2.x requires one manual **Reload** on the extensions page and a refresh of your open tabs. From 1.3.0, an extension loaded directly from the installed extension folder tries to reload when idle after a matching desktop update. Check the reported version in Settings and reload manually if necessary. If you installed from a separate ZIP, replace that copy with the new extracted files first.
 
 ## Privacy and local data
 
@@ -139,7 +147,7 @@ The extension runs on HTTP and HTTPS pages to recognize links. It stores the the
 | Problem                                  | What to check                                                                                                                         |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | The extension says **App offline**       | Start GrabIt, reopen the popup, and check that `api_port.txt` exists. The [health check](#local-http-api) below tests the connection. |
-| YouTube reports WinError 448 | In **Settings → About GrabIt**, check for updates, install v1.2.4 or later, then retry the download. Leave Windows folder permissions unchanged. |
+| YouTube reports WinError 448 | In **Settings → About GrabIt**, check for updates, install v1.3.0 or later, then retry the download. Leave Windows folder permissions unchanged. |
 | A download uses one thread               | The file may be small, its size unknown, or the server may not support ranges. Check **Transfer details**.                            |
 | A paused file starts over                | The server may have changed the file or omitted the information needed to resume safely.                                              |
 | A link expires or returns HTTP 403       | Get a fresh link from the source. If it requires a signed-in browser session, use the browser’s own download option.                  |
@@ -189,18 +197,19 @@ Invoke-RestMethod "$base/api/health"
     Select-Object id, filename, state, progress
 ```
 
-POST requests accept JSON. In v1.2.4, `/api/add` and `/api/resume` require `"intent": "manual"` in the body. This rejects legacy automatic requests. It does not authenticate a local client. The `id` returned by `/api/add` identifies the job for subsequent actions.
+POST requests accept JSON. Since v1.2.4, `/api/add` and `/api/resume` require `"intent": "manual"` in the body. This rejects legacy automatic requests. It does not authenticate a local client. The `id` returned by `/api/add` identifies the job for subsequent actions.
 
 | Method | Endpoint                     | Purpose or input                                                                                  |
 | ------ | ---------------------------- | ------------------------------------------------------------------------------------------------- |
 | GET    | `/`, `/api/health`           | Application identity and version, or a health check                                               |
+| POST   | `/api/browser`               | Extension-origin status report. Returns desktop version, prompt preference and any pending action |
 | GET    | `/api/list`                  | Jobs, progress, theme, version, and default thread count                                          |
 | GET    | `/api/probe`                 | Inspect a URL using the `url` and optional `referer` query parameters                             |
 | POST   | `/api/add`                   | Required `url` and `intent`. Optional `kind` (`file` or `media`), `filename`, `dest`, `quality`, and `referer` |
 | POST   | `/api/pause`, `/api/resume`  | Pause or resume an HTTP job by `id`. Resume requires `intent`                                                               |
 | POST   | `/api/cancel`, `/api/remove` | Cancel a job or remove its record by `id`                                                         |
 
-The API limits additions to 20 per 60 seconds. It rejects requests with a non-extension `Origin` header. It accepts requests without an origin and does not require an API token, so other local programs can access it. Keep the API on loopback.
+The API limits additions to 20 per 60 seconds. It rejects requests with a non-extension `Origin` header. Except for `/api/browser`, it accepts requests without an origin and does not require an API token, so other local programs can access it. Keep the API on loopback.
 
 ### Test and build
 
@@ -219,6 +228,8 @@ For a full Windows package, install Node.js and Inno Setup 6.7 or later, then ru
 .\tools\build.ps1
 ```
 
+See the [store submission guide](docs/store-submission.md) and [privacy policy](docs/privacy.md) for the optional store packages and disabled-by-default submission jobs.
+
 The build checks JavaScript syntax, runs tests, and creates the installer and extension ZIP in `output\<version>\`. On the authorized signing PC, `.\tools\signing.ps1 Sign` creates the signed `update.json` for those exact files. Keep private signing material out of the repository.
 
 ### Publish a release
@@ -226,12 +237,12 @@ The build checks JavaScript syntax, runs tests, and creates the installer and ex
 The [release workflow](.github/workflows/release.yml) runs on version tags. A regular push to `master` does not publish an update.
 
 1. Set the same new version in [app/version.py](app/version.py) and [extension/manifest.json](extension/manifest.json).
-2. Test and commit the reviewed changes. An administrator can then publish a new tag. For example, for version `1.2.4` run the commands below from the intended release commit.
+2. Test and commit the reviewed changes. An administrator can then publish a new tag. For example, for version `1.3.0` run the commands below from the intended release commit.
 
    ```powershell
    git push origin master
-   git tag -a v1.2.4 -m "GrabIt 1.2.4"
-   git push origin v1.2.4
+   git tag -a v1.3.0 -m "GrabIt 1.3.0"
+   git push origin v1.3.0
    ```
 
 3. Follow the [Actions run](https://github.com/Dineth2006/grabit/actions/workflows/release.yml). The Windows job builds and tests both packages. The publish job uses the `release` environment’s `GRABIT_SIGNING_KEY` to sign the manifest and publishes all three assets.

@@ -55,6 +55,23 @@
           </span>
           <input id="detect" type="checkbox" disabled />
         </label>
+        <div id="connectionHint" role="status"></div>
+        <details class="integration">
+          <summary>Browser integration</summary>
+          <div class="row">
+            <select id="browserName" aria-label="Browser name">
+              <option value="">Auto detect</option>
+              <option value="chrome">Google Chrome</option>
+              <option value="edge">Microsoft Edge</option>
+              <option value="brave">Brave</option>
+              <option value="opera">Opera</option>
+              <option value="gx">Opera GX</option>
+              <option value="vivaldi">Vivaldi</option>
+              <option value="other">Other Chromium</option>
+            </select>
+            <button id="reconnect">Reconnect</button>
+          </div>
+        </details>
       </div>
 
       <div class="jobshead">

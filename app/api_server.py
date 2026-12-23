@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlparse
 import requests
 
 from .version import __version__
+from .browsers import Connections
 from . import settings
 
 BASE_PORT = 8787
@@ -70,6 +71,17 @@ def looks_like_media(url: str) -> bool:
                for ie in gen_extractor_classes())
 
 
+class LoopbackServer(ThreadingHTTPServer):
+    # SO_REUSEADDR lets two Windows profiles claim the same live listener.
+    allow_reuse_address = os.name != "nt"
+    allow_reuse_port = False
+
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 class ApiServer:
     def __init__(self, mgr, media):
         self.mgr = mgr          # DownloadManager
@@ -78,14 +90,14 @@ class ApiServer:
         self._httpd = None
         self._thread: threading.Thread | None = None
         self.rate = RateLimiter()
+        self.browsers = Connections()
 
     # ---------- lifecycle ----------
 
     def start(self) -> int:
         for port in range(BASE_PORT, BASE_PORT + PORT_SPAN):
             try:
-                self._httpd = ThreadingHTTPServer(("127.0.0.1", port),
-                                                  _make_handler(self))
+                self._httpd = LoopbackServer(("127.0.0.1", port), _make_handler(self))
                 self.port = port
                 break
             except OSError:
@@ -249,6 +261,15 @@ def _make_handler(api: ApiServer):
 
             if not isinstance(data, dict):
                 self._json({"ok": False, "error": "expected a JSON object"}, 400)
+                return
+            if p == "/api/browser":
+                try:
+                    action = api.browsers.report(data, self.headers.get("Origin", ""))
+                except ValueError as exc:
+                    self._json({"ok": False, "error": str(exc)}, 403)
+                    return
+                self._json(dict(ok=True, version=__version__, command=action,
+                                prompts=settings.load()["browser_prompts"]))
                 return
             # Fail closed for older extension workers replaying browser history.
             # This is a protocol check, not authentication of local processes.

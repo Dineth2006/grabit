@@ -317,3 +317,6 @@ header {
 .confirmation button:disabled { opacity: .55; cursor: default; }
 .confirmation .row { flex-wrap: wrap; }
 html:has(.confirmation) { width: 100%; }
+.integration { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 9px; }
+.integration summary { cursor: pointer; font-size: 11px; color: var(--sub); }
+#connectionHint:not(:empty) { margin-top: 8px; font-size: 11px; color: var(--amber); }

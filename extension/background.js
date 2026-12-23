@@ -27,7 +27,9 @@ async function api(port, path, body) {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     try {
-      if (msg.type === "ping") {
+      if (msg.type === "connection" && sender.id === chrome.runtime.id) {
+        sendResponse(await checkConnection());
+      } else if (msg.type === "ping") {
         sendResponse({ ok: true, port: await findPort() });
       } else if (msg.type === "decide") {
         sendResponse(await decide(msg, sender));
@@ -95,7 +97,8 @@ chrome.downloads.onCreated.addListener(async item => {
   const key = pendingKey(id);
   handling.add(id);
   try {
-    if ((await chrome.storage.local.get("askBeforeDownload")).askBeforeDownload === false) return;
+    const prefs = await chrome.storage.local.get(["askBeforeDownload", "desktopPrompts"]);
+    if (prefs.askBeforeDownload === false || prefs.desktopPrompts === false) return;
     if ((await chrome.storage.session.get(key))[key]) return;
     const current = await lookup(id);
     if (!eligible(current) || current.paused || current.startTime !== item.startTime ||
@@ -151,3 +154,5 @@ async function decide({ id, choice }, sender) {
     handling.delete(id);
   }
 }
+
+importScripts("integration.js");

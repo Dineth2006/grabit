@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "GrabIt",
-  "version": "1.2.4",
+  "version": "1.3.0",
+  "minimum_chrome_version": "116",
   "icons": { "128": "icon.png" },
   "host_permissions": ["http://127.0.0.1/*"],
   "description": "Send file and media links to GrabIt and follow downloads from your browser.",
-  "permissions": ["activeTab", "storage", "downloads"],
+  "permissions": ["activeTab", "storage", "downloads", "alarms"],
   "background": { "service_worker": "background.js" },
   "action": {
     "default_icon": "icon.png",

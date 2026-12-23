@@ -29,6 +29,15 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("GrabIt")
+    if len(sys.argv) == 3 and sys.argv[1] == "--browser-setup":
+        from .browsers import BROWSERS, open_setup
+        for key in dict.fromkeys(sys.argv[2].split(",")):
+            if key in BROWSERS:
+                try:
+                    open_setup(key)
+                except (ValueError, OSError):
+                    QMessageBox.warning(None, "GrabIt", "Open Settings → Browser integration to reconnect " + BROWSERS[key][0])
+        return 0
     # Only one writer may own a profile and its partial files. A second
     # launch brings the existing window (including a background service) up.
     app.setQuitOnLastWindowClosed(False)

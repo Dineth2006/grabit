@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; font-src 'self'">
+<title>Connect your browser · GrabIt</title>
+<style>
+:root{--bg:#f5f6f8;--card:white;--text:#202331;--sub:#69718a;--line:#e5e8f1;--accent:#4b5eef;--ink:white;--tint:#edf0ff}
+@media(prefers-color-scheme:dark){:root{--bg:#15171b;--card:#20232a;--text:#eff0f4;--sub:#a6afc1;--line:#303540;--accent:#8391ff;--ink:#111726;--tint:#2b3151}}
+body{background:var(--bg);color:var(--text);font:14px/1.55 "Segoe UI",sans-serif;margin:0;padding:5vh 20px}
+main{max-width:650px;margin:auto;border-radius:14px;background:var(--card);border:1px solid var(--line);padding:clamp(20px,5vw,42px)}
+header,section,.copy{display:flex;align-items:center;gap:12px}
+header{font-size:22px;font-weight:600}
+.logo{color:var(--ink);background:var(--accent);padding:7px;border-radius:9px}
+small{font-size:12px;color:var(--sub);margin-left:auto;font-weight:400}
+h1{font-size:26px;margin:25px 0 4px;line-height:1.25}p{color:var(--sub);margin:3px 0 12px}
+section{align-items:flex-start;padding:18px 0;border-bottom:1px solid var(--line)}
+i{display:grid;place-items:center;background:var(--tint);color:var(--accent);border-radius:8px;width:32px;height:32px;font-style:normal;font-weight:600}
+article{flex:1;min-width:0}b{font-size:16px;font-weight:600}
+.copy{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:5px 5px 5px 12px;background:var(--bg)}
+input{min-width:0;flex:1;background:transparent;font:inherit;color:inherit;border:0}
+button{background:var(--accent);color:var(--ink);border:0;border-radius:6px;padding:9px 15px;cursor:pointer;font-weight:600}
+footer{color:var(--sub);font-size:13px;margin-top:18px}
+</style>
+<main>
+<header><svg class="logo" width="20" height="20" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 2v9m-4-4 4 4 4-4M3 11v5h12v-5"/></svg>GrabIt<small id="version"></small></header>
+<h1>Connect <span id="name">your browser</span></h1>
+<p>Keep this guide open while you set up the extension.</p>
+<section><i>1</i><article><b>Open the extensions page</b><p>Copy this address into a new tab. Enable Developer mode.</p>
+<div class="copy"><input readonly id="address" aria-label="Extensions page"><button>Copy address</button></div></article></section>
+<section><i>2</i><article><b>Choose Load unpacked</b><p>Paste the folder path below into the folder picker and confirm. If GrabIt is already listed, choose Reload instead.</p>
+<div class="copy"><input readonly id="folder" aria-label="Extension folder"><button>Copy path</button></div></article></section>
+<section><i>3</i><article><b>Pin GrabIt and check the connection</b><p>Open the desktop app, refresh your tabs and click the GrabIt toolbar icon. Look for the green Connected indicator.</p></article></section>
+<footer>GrabIt asks before taking a new browser download. You can change detection in the extension popup and check the connection in Settings → Browser integration.</footer>
+</main>
+<script src="browser.js"></script>
+</html>

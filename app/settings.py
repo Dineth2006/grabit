@@ -18,6 +18,7 @@ def defaults() -> dict:
         "dest": str(Path.home() / "Downloads" / "GrabIt"),
         "threads": 16, "slots": 5, "limit": 0, "resume": True,
         "updates": True, "notifications": True, "finish": "Do nothing", "delay": 0,
+        "browser_prompts": True,
         "autostart": False,      # run as background service at login
         "start_minimized": False,  # start hidden in the tray
         "theme": "system",        # "dark" | "light" | "system"

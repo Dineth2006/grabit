@@ -68,3 +68,57 @@ jobs:
           $version = $env:GITHUB_REF_NAME.Substring(1)
           $folder = "output/$version"
           gh release create "$env:GITHUB_REF_NAME" --verify-tag --generate-notes --title "GrabIt $version" "$folder/GrabIt-Setup-$version.exe" "$folder/GrabIt-Extension-$version.zip" "$folder/update.json"
+
+  chrome-update:
+    needs: [build, publish]
+    if: vars.GRABIT_CHROME_STORE == 'true'
+    environment: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: output/${{ needs.build.outputs.version }}
+      - run: python -m pip install requests
+      - name: Submit extension update for review
+        run: python -m tools.store chrome "$VERSION"
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+
+  edge-update:
+    needs: [build, publish]
+    if: vars.GRABIT_EDGE_STORE == 'true'
+    environment: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: output/${{ needs.build.outputs.version }}
+      - run: python -m pip install requests
+      - name: Submit extension update for review
+        run: python -m tools.store edge "$VERSION"
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}

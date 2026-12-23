@@ -33,7 +33,7 @@ async function fetch(url, opts) {
   return {json:async()=>({ok:true,downloads:[]})};
 }
 vm.runInNewContext(fs.readFileSync("extension/background.js","utf8"),
-  {chrome, fetch, AbortSignal, setInterval(){}});
+  {chrome, fetch, AbortSignal, setInterval(){}, importScripts(){}});
 const send = (msg,id="test",url="") => new Promise(resolve=>receive(msg,{id,url},resolve));
 const decide = (id,choice) => send({type:"decide",id,choice},"test",chrome.runtime.getURL("confirm.html?id="+id));
 function item(id, props={}) {
@@ -50,6 +50,9 @@ function item(id, props={}) {
   prefs.askBeforeDownload=false;
   await created(item(1));
   prefs.askBeforeDownload=true;
+  prefs.desktopPrompts=false;
+  await created(item(1));
+  prefs.desktopPrompts=true;
   assert.deepEqual(paused,[]);
   const fresh=item(2);
   await Promise.all([created(fresh),created(fresh)]);

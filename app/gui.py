@@ -21,7 +21,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (QApplication, QFileDialog, QMainWindow, QMenu,
                                QMessageBox, QSystemTrayIcon)
 
-from . import settings
+from . import browsers, settings
 from .api_server import looks_like_media, probe_url
 from .engine import State, guess_filename, MAX_CONNECTIONS
 from .version import __version__
@@ -68,6 +68,8 @@ class Bridge(QObject):
         self.prefs = settings.load()
         self.prefs.update(dest=str(mgr.dest_dir), autostart=settings.autostart_enabled())
         self.updater = Updater(self)
+        self.browsers = win.api.browsers if win.api else browsers.Connections()
+        self.detected = browsers.detect()
         self.files = {}
         self.scanning = False
         self.scanned.connect(self.receive_files)
@@ -146,7 +148,9 @@ class Bridge(QObject):
                     row["matches"] = False
             rows.append(row)
         state = json.dumps(dict(jobs=rows, files=list(self.files.values()), prefs=self.prefs, max_connections=MAX_CONNECTIONS,
-                                storage=storage, dark=dark, version=__version__, speeds=self.speeds))
+                                storage=storage, dark=dark, version=__version__, speeds=self.speeds,
+                                browsers=self.browsers.snapshot(self.detected),
+                                extensionFolder=str(browsers.extension_dir())))
         if state != self.previous:
             self.previous = state
             self.changed.emit(state)
@@ -194,6 +198,23 @@ class Bridge(QObject):
             self.updater.start(action == "installUpdate")
         elif action == "settings":
             self.configure(x)
+        elif action == "browserScan":
+            self.detected = browsers.detect()
+            if x != "silent":
+                self.result.emit(json.dumps(dict(browserMessage="Browser list refreshed.")))
+        elif action == "browserConnect":
+            browsers.open_setup(x)
+        elif action == "browserFolder":
+            folder = browsers.extension_dir()
+            if not (folder / "manifest.json").is_file():
+                raise ValueError("Extension files missing. Run GrabIt setup again to restore them.")
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+        elif action == "browserCopy":
+            QApplication.clipboard().setText(str(browsers.extension_dir()))
+            self.result.emit(json.dumps(dict(browserMessage="Extension folder path copied.")))
+        elif action in ("browserManage", "browserRepair"):
+            self.browsers.request(x, "manage" if action == "browserManage" else "repair")
+            self.result.emit(json.dumps(dict(browserMessage="Request sent. Open the extension popup to check in now.")))
         elif action == "reset":
             self.configure(settings.defaults())
         elif action == "browse":
@@ -257,6 +278,7 @@ class Bridge(QObject):
 class GrabItWindow(QMainWindow):
     def __init__(self, mgr, media, api):
         super().__init__()
+        self.api = api
         self.setWindowTitle("GrabIt")
         self.setWindowIcon(QIcon(str(ROOT.parent / "assets/grabit.ico")))
         self.setWindowFlag(Qt.FramelessWindowHint)

@@ -9,6 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from app.version import __version__ as version
+from app.browsers import BROWSERS
 
 OUT = Path("output") / version
 KEY = Path("app/release_key.py")
@@ -16,12 +17,19 @@ KEY = Path("app/release_key.py")
 
 def package():
     OUT.mkdir(exist_ok=True, parents=True)
+    Path("build").mkdir(exist_ok=True)
+    Path("build/grabit-bundle.json").write_text(json.dumps({"version": version}), encoding="ascii")
+    lines = []
+    for key, (name, _, path) in BROWSERS.items():
+        exe = "" if key in ("opera", "gx") else path.split("\\")[-1]
+        lines.append(f"  AddBrowser('{key}', '{name}', '{path}', '{exe}');")
+    Path("build/browsers.iss").write_text("\n".join(lines) + "\n", encoding="ascii")
     root = Path("extension")
     manifest = json.loads((root / "manifest.json").read_text("utf8"))
     if manifest["version"] != version:
         raise ValueError("Extension and desktop versions must agree")
     with ZipFile(OUT / f"GrabIt-Extension-{version}.zip", "w", ZIP_DEFLATED) as archive:
-        for name in ("background.js", "content.js", "content.css", "popup.js", "popup.html",
+        for name in ("background.js", "integration.js", "content.js", "content.css", "popup.js", "popup.html",
                      "popup.css", "confirm.html", "confirm.js", "manifest.json", "icon.png", "InterVariable.ttf", "OFL.txt"):
             archive.write(root / name, name)
 

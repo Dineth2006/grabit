@@ -177,7 +177,8 @@ function update(data) {
   shell();
   if (!main.childElementCount) render();
   else refresh();
-  if (settings.open && settings.dataset.prefs !== JSON.stringify(prefs))
+  if (settings.open && (settings.dataset.prefs !== JSON.stringify(prefs) ||
+      (section === "Browser integration" && settings.dataset.browsers !== JSON.stringify(state.browsers))))
     showSettings();
 }
 function shell() {
@@ -530,11 +531,36 @@ function details() {
  ${btn("reveal", "Show in Explorer", "plain accent", d.id)}</div>`;
 }
 
+function browserPanel() {
+  const list = [...state.browsers].sort((a, b) => Number(b.installed) - Number(a.installed));
+  const rows = list.map(b => {
+    const live = Boolean(b.version);
+    const older = live && b.version.localeCompare(state.version, "en", { numeric: true }) < 0;
+    const label = older ? "Update available" : live ? "Connected" : b.installed ? "Not connected" : "Not detected";
+    const detail = live ? "v" + b.version + " · " + (b.ask && prefs.browser_prompts ? "Ask first" : "Manual only")
+      : b.installed ? (b.store ? "Store installation" : "Guided setup") : "";
+    const actions = live
+      ? btn("browserRepair", older && b.bundled ? "Reload" : "Repair", "plain accent", b.key) +
+        btn("browserManage", "Manage", "", b.key)
+      : b.installed ? btn("browserConnect", "Connect", "", b.key) : "";
+    return `<div class="integrationRow flex"><div class="browserMark">${esc(b.name === "Opera GX" ? "GX" : b.name[0])}</div>
+      <div class="browserName"><b>${esc(b.name)}</b><small>${esc(detail)}</small></div>
+      <span class="connectionLabel ${older ? "amber" : live ? "green" : "sub"}">${label}</span>
+      <div class="flex">${actions}</div></div>`;
+  }).join("");
+  return `<div class="between"><div><h3>Browser integration</h3>
+    <p>Open GrabIt in a browser to check its connection and version.</p></div>
+    ${btn("browserScan", "Rescan")}</div><div class="browserList">${rows}</div>
+    <p>Repair reconnects the extension. If it’s missing or outdated, reload it from the extensions page.</p>`;
+}
+
 function showSettings() {
   settings.dataset.prefs = JSON.stringify(prefs);
+  settings.dataset.browsers = JSON.stringify(state.browsers);
   const sections = [
     "General",
     "Downloads",
+    "Browser integration",
     "Connection",
     "Scheduler",
     "Notifications",
@@ -590,6 +616,14 @@ function showSettings() {
       ),
     ],
     Connection: [performance],
+    "Browser integration": [
+      browserPanel(),
+      row("Ask before downloading", "Allow confirmation prompts in connected browsers. Turning this off leaves transfers in the browser.", toggle("browser_prompts")),
+      `<div class="between manualHead"><h3>Manual installation</h3><div class="flex">
+        ${btn("browserCopy", "Copy path")}${btn("browserFolder", icon("files") + "Open folder")}</div></div>
+       <p class="extensionPath">${esc(state.extensionFolder)}</p>
+       <p>In any compatible Chromium browser, open Extensions, enable Developer mode and choose Load unpacked. Select the folder above, then pin GrabIt. If you already added it, click Reload and refresh your open tabs.</p>`,
+    ],
     Scheduler: [
       "<h3>Scheduler</h3>",
       row(
@@ -850,6 +884,7 @@ document.addEventListener("click", (event) => {
     case "section":
       section = v;
       showSettings();
+      if (v === "Browser integration") send("browserScan", "silent");
       break;
     case "theme":
       send("settings", { theme: v });
@@ -947,6 +982,7 @@ new QWebChannel(qt.webChannelTransport, (channel) => {
   bridge.error.connect(toast);
   bridge.result.connect((data) => {
     const r = JSON.parse(data);
+    if (r.browserMessage) toast(r.browserMessage);
     if (r.updateStatus) toast(r.updateStatus);
     if (r.updateAvailable) {
       const offer = () =>

@@ -130,11 +130,40 @@ async function refreshJobs() {
 
 async function init() {
   $("ver").textContent = chrome.runtime.getManifest().version;
+  const browserName = $("browserName");
+  browserName.value = (await chrome.storage.local.get("browserName")).browserName || "";
+  async function check() {
+    const r = await send({type: "connection"});
+    const hint = $("connectionHint");
+    if (!r?.ok) {
+      hint.textContent = "Open GrabIt 1.3.0 or later to check browser integration.";
+      return;
+    }
+    browserName.options[0].textContent = "Auto · " +
+      [...browserName.options].find(o => o.value === r.browser)?.textContent;
+    const message = [];
+    if (!r.prompts) message.push("Browser prompts are off in desktop settings.");
+    if (r.version.localeCompare(r.desktop, "en", {numeric:true}) < 0)
+      message.push(r.bundled ? "Close this popup to let GrabIt reload the extension." :
+        "Update the extension files and reload GrabIt in your browser.");
+    hint.textContent = message.join(" ");
+  }
+  browserName.onchange = async () => {
+    await chrome.storage.local.set({browserName:browserName.value});
+    await check();
+  };
+  $("reconnect").onclick = async () => {
+    await check();
+    await refreshJobs();
+    toast($("state").textContent === "Connected" ? "Connected" : "Open GrabIt to reconnect", $("state").textContent === "Connected");
+  };
+  check();
   const detect = $("detect");
   detect.checked = (await chrome.storage.local.get("askBeforeDownload")).askBeforeDownload !== false;
   detect.disabled = false;
   detect.onchange = async () => {
     await chrome.storage.local.set({ askBeforeDownload: detect.checked });
+    check();
     toast(detect.checked ? "Confirmation enabled" : "Manual links only", true);
   };
   applyTheme((await chrome.storage.local.get("theme")).theme);

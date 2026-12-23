@@ -58,6 +58,12 @@ class Desktop(unittest.TestCase):
             self.js('document.querySelector("[data-value=dark]").click()')
             self.wait(lambda: profile.exists() and json.loads(profile.read_text())["theme"] == "dark")
             self.wait(lambda: self.js('document.documentElement.classList.contains("dark")'))
+            self.js(r'document.querySelector("[data-value=\"Browser integration\"]").click()')
+            self.assertGreaterEqual(self.js('document.querySelectorAll(".integrationRow").length'), 6)
+            self.assertTrue(self.js('!!document.querySelector("[data-action=browserFolder]")'))
+            for expected in (False, True):
+                self.js('document.querySelector("[data-pref=browser_prompts]").click()')
+                self.wait(lambda: json.loads(profile.read_text())["browser_prompts"] == expected)
             self.js('section="About GrabIt"; showSettings()')
             offer = {"version": "99.0.0", "size": 1000}
             with patch("app.updater.fetch_manifest", return_value=offer), \
