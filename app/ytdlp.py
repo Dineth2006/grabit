@@ -7,6 +7,7 @@ engine pause/resume does not apply to media jobs.
 from __future__ import annotations
 
 import os
+from urllib.parse import urlparse
 import time
 from pathlib import Path
 from typing import Callable, Optional
@@ -134,11 +135,13 @@ class MediaManager:
                 if total:
                     dl.done = int(total)
 
+        outputs = []
         opts = {
             "outtmpl": str(out_dir / "%(title)s [%(id)s].%(ext)s"),
             "format": fmt,
             "js_runtimes": media_runtimes(),
-            # Keep a fresh local timestamp for the completed-file check below.
+            # Record actual final files after conversion or merging, including carousels.
+            "post_hooks": [outputs.append],
             "updatetime": False,
             "noplaylist": True,
             "quiet": True,
@@ -174,11 +177,13 @@ class MediaManager:
                 dl.state = State.CANCELLED
                 dl.error = "cancelled"
                 return
-            produced = _find_newest(job_dir, since=dl.created)
-            if produced is None:
+            files = list(dict.fromkeys(Path(name) for name in outputs))
+            if not files or any(p.parent != job_dir or not p.is_file() for p in files):
                 raise RuntimeError("download finished but no output file found")
-            final = unique_path(out_dir / produced.name)
-            os.replace(produced, final)
+            for produced in files:
+                final = unique_path(out_dir / produced.name)
+                os.replace(produced, final)
+            # The completed row opens the last item, as in earlier releases.
             try:  # tidy up the job dir
                 job_dir.rmdir()
             except OSError:
@@ -203,17 +208,16 @@ class MediaManager:
 
 def _fail(mm: "MediaManager", dl: Download, msg: str) -> None:
     dl.state = State.ERROR
+    host = urlparse(dl.url).hostname or ""
+    if (host == "instagram.com" or host.endswith(".instagram.com")) and any(
+        hint in msg.lower() for hint in ("empty media response", "login required",
+                                         "log in", "restricted video", "registered users")
+    ):
+        msg = ("Instagram didn't provide this video. Open the exact post in Chrome or Edge, "
+               "sign in if needed, play it and use the GrabIt extension. "
+               "If it doesn't play or no matching video is available, GrabIt can't save it.")
     dl.error = msg[:500]
-
-
-def _find_newest(d: Path, since: float) -> Optional[Path]:
-    """Best-effort: newest media file in dest_dir created after `since`."""
-    exts = {".mp4", ".mkv", ".webm", ".m4a", ".mp3", ".opus", ".flac", ".wav"}
-    best = None
-    best_t = 0.0
-    for p in d.iterdir():
-        if p.suffix.lower() in exts and p.stat().st_mtime >= since - 5:
-            if p.stat().st_mtime > best_t:
-                best_t = p.stat().st_mtime
-                best = p
-    return best
+    try:
+        (Path(dl.dest_dir) / dl.id).rmdir()
+    except OSError:
+        pass  # Keep incomplete downloads for retry.

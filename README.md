@@ -100,6 +100,10 @@ For recognized media hosts, GrabIt passes the page URL to [yt-dlp](https://githu
 
 Media jobs support cancellation. The HTTP engine’s pause, resume, and segment controls apply to direct files. Browser-only sessions, expired links, or restricted media can prevent a download. Use GrabIt only for content you have permission to download.
 
+In v1.2.2, GrabIt checks URLs against yt-dlp’s site extractors and recognizes HLS (`.m3u8`) and DASH (`.mpd`) links. When a single URL returns an HTML page, choose **Find media** in the desktop download dialog to look for embedded audio or video, or leave **Save HTML** selected to save the page itself. Direct file links still use the HTTP engine. DRM-protected streams are unsupported.
+
+**Instagram Reels in v1.2.2**. Try the post link first. If Instagram returns no media, open that exact post in Chrome or Edge, sign in if needed, play the Reel and select **Start download** in the GrabIt toolbar popup. Reload the extension and refresh the tab after upgrading. The extension looks for a matching video URL on the page and sends it to the local app without reading browser cookies. Like other download links, this URL may be temporary and is stored in local history. If it expires, start again from the post. Some posts expose no usable video even when playback works.
+
 ## Updates
 
 The packaged desktop app checks [GitHub Releases](https://github.com/Dineth2006/grabit/releases) at startup and every 12 hours while running. **Settings → About GrabIt** lets you check manually or disable automatic checks.

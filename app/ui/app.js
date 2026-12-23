@@ -518,8 +518,8 @@ function details() {
    ["Resume support", d.ranges ? '<span class="green">Available</span>' : "—"],
    ["Max. threads", d.threads + " connections"],
  ])}</div></div>
- <div class="between"><h3>Thread activity</h3><small><span class="accent">●  Downloading</span>　　　　　　　　 <span class="green">●  Complete</span>　　 </small></div>
- <p>${d.bounds.length} segments  ·  ${esc(d.error || (d.state === "running" && d.bounds.length > 1 ? "Downloading in parallel" : d.state))}</p>
+ <div class="between"><h3>${isMedia(d) ? "Media download" : "Thread activity"}</h3><small ${isMedia(d) ? "hidden" : ""}><span class="accent">●  Downloading</span>　　　　　　　　 <span class="green">●  Complete</span>　　 </small></div>
+ <p>${isMedia(d) ? "" : d.bounds.length + " segments · "}${esc(d.error || (d.state === "running" && d.bounds.length > 1 ? "Downloading in parallel" : d.state))}</p>
  <div class="threads">${d.bounds
    .map(([a, b], i) => {
      const n = b > a ? Math.floor((100 * (d.seg_pos[i] - a)) / (b - a)) : 0;
@@ -710,7 +710,8 @@ function detected(url, info) {
     category(name) === "Archives"
       ? name.split(".").pop().toUpperCase() + " archive"
       : category(name);
-  const desc = info.media
+  const html = /^text\/html\b/i.test(info.content_type || "");
+  const desc = html ? "Web page" : info.media
     ? "Media page"
     : info.error
       ? "Could not check file"
@@ -722,8 +723,10 @@ function detected(url, info) {
   $(".detected").innerHTML =
     fileIcon(name) +
     `<div class="ellipsis"><b>${esc(name)}</b><p>${esc(desc)}</p></div>
- ${info.media ? select("quality", choices(["best", "4k", "1440p", "1080p", "720p", "480p", "360p", "audio"]), "best") : info.error ? "" : '<span class="green">' + icon("completed") + "</span>"}`;
-  $(".note").innerHTML = info.media
+ ${html ? select("pageMode", [["file", "Save HTML"], ["media", "Find media"]], "file") : info.media ? select("quality", choices(["best", "4k", "1440p", "1080p", "720p", "480p", "360p", "audio"]), "best") : info.error ? "" : '<span class="green">' + icon("completed") + "</span>"}`;
+  $(".note").innerHTML = html
+    ? "Choose Find media to try embedded video or audio on this page."
+    : info.media
     ? "GrabIt will use the selected media quality."
     : info.error
       ? "Could not reach server. You can still try downloading."
@@ -740,6 +743,7 @@ function start(at = 0) {
     dest: $("#dest").value,
     threads: +$("#count").value,
     limit: +$("#speed").value,
+    mediaPage: $("#pageMode")?.value === "media",
     quality: $("#quality")?.value || "best",
     at,
   });

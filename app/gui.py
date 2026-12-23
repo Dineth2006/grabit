@@ -216,7 +216,7 @@ class Bridge(QObject):
                 meta = dict(speed_limit=x["limit"] * 1024**2, seg_count=x["threads"],
                             start_at=x["at"], quality=x["quality"])
                 mgr.add(url, dest_dir=str(dest), meta=meta,
-                        kind="media" if looks_like_media(url) else "file")
+                        kind="media" if x.get("mediaPage") or looks_like_media(url) else "file")
             self.result.emit(json.dumps(dict(page="scheduled" if x["at"] > time.time() else "downloads",
                                              added=True)))
         elif action == "clear":

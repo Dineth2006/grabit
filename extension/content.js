@@ -4,17 +4,52 @@
   window.__grabitLoaded = true;
 
   const FILE_RE = /\.(zip|rar|7z|tar|gz|tgz|bz2|xz|iso|img|apk|apks|exe|msi|dmg|pkg|deb|rpm|bin|dat|pdf|docx?|xlsx?|pptx?|csv|txt|md|json|xml|mp3|wav|flac|m4a|aac|ogg|opus|mp4|mkv|avi|mov|webm|flv|m4v|vob|wmv|srt|ass|jpg|jpeg|png|gif|webp|svg|ico|tif?f|heic|epub|mobi|azw3|crdownload)(\?|#|$)/i;
-  const MEDIA_HOSTS = ["youtube.com", "youtu.be", "tiktok.com", "instagram.com",
-    "facebook.com", "fb.watch", "twitter.com", "x.com", "twitch.tv", "vimeo.com",
-    "dailymotion.com", "reddit.com", "netflix.com", "bilibili.com", "crunchyroll.com"];
 
   let pill = null;
   let pending = null; // {href, kind, filename, isMedia}
 
-  function isMediaHost(url) {
-    try { return MEDIA_HOSTS.some(h => new URL(url).hostname.includes(h)); }
-    catch { return false; }
+  // Only inspect this tab after a user request. Reels pages can include an
+  // entire feed, even when the requested video is unavailable.
+  function instagramSource(quality) {
+    const code = location.pathname.match(/^\/(?:reels?|p|tv)\/([\w-]+)\/?$/)?.[1];
+    if (!code || !/(^|\.)instagram\.com$/i.test(location.hostname)) return;
+    const valid = (src) => {
+      try {
+        const u = new URL(src);
+        return u.protocol === "https:" && /\.(cdninstagram\.com|fbcdn\.net)$/.test(u.hostname)
+          && /\.mp4$/i.test(u.pathname) && !u.username && !u.password;
+      } catch { return false; }
+    };
+    for (const script of document.querySelectorAll('script[type="application/json"]')) {
+      if (!script.textContent.includes(code)) continue;
+      const stack = [];
+      try { stack.push(JSON.parse(script.textContent)); } catch { continue; }
+      while (stack.length) {
+        const item = stack.pop();
+        if (!item || typeof item !== "object") continue;
+        if (item.code === code || item.shortcode === code) {
+          const videos = (Array.isArray(item.video_versions) ? item.video_versions : [])
+            .filter(v => valid(v?.url)).sort((a, b) => b.height - a.height);
+          const limit = parseInt(quality, 10);
+          if (videos.length) return (videos.find(v => v.height <= limit) || videos[0]).url;
+          if (valid(item.video_url)) return item.video_url;
+        }
+        for (const value of Object.values(item)) if (value && typeof value === "object") stack.push(value);
+      }
+    }
+    for (const video of document.querySelectorAll("article video")) {
+      const src = video.currentSrc || video.src;
+      if (!valid(src)) continue;
+      const links = video.closest("article").querySelectorAll("a[href]");
+      if ([...links].some(a => a.pathname?.match(/^\/(?:reels?|p|tv)\/([\w-]+)\/?$/)?.[1] === code))
+        return src;
+    }
   }
+
+  chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+    if (msg.type === "instagramSource" && msg.url === location.href)
+      reply(instagramSource(msg.quality) || null);
+  });
 
   function sendToBackground(msg) {
     return new Promise(res => chrome.runtime.sendMessage(msg, res));
@@ -133,12 +168,12 @@
       return;
     }
     // blob source -> try the page itself as a media page
-    if (isMediaHost(location.href) && !location.hash.startsWith("#/")) {
+    if (/^https?:$/.test(location.protocol)) {
       const onVideo = v.currentTime > 0 || !v.paused;
       if (onVideo) {
         e.preventDefault();
         showAt(e.clientX, e.clientY, {
-          href: location.href, kind: "media", filename: "", isMedia: true,
+          href: instagramSource() || location.href, kind: "media", filename: "", isMedia: true,
         });
       }
     }

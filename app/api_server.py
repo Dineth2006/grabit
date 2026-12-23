@@ -48,16 +48,26 @@ class RateLimiter:
             self.hits.append(now)
             return True
 
-SITE_HINTS = (
-    "youtube.com", "youtu.be", "tiktok.com", "instagram.com", "facebook.com",
-    "fb.watch", "twitter.com", "x.com", "twitch.tv", "vimeo.com", "dailymotion",
-    "reddit.com", "netflix.com", "crunchyroll.com", "bilibili.com", "ok.ru",
-)
-
 
 def looks_like_media(url: str) -> bool:
-    host = (urlparse(url).netloc or "").lower()
-    return any(h in host for h in SITE_HINTS)
+    """Keep direct files on the HTTP engine. Generic matches every URL."""
+    from yt_dlp.extractor import gen_extractor_classes
+
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    if parsed.path.lower().endswith((".m3u8", ".mpd")):
+        return True
+    # Share links redirect to the canonical post before the site extractor runs.
+    if parsed.hostname in ("instagram.com", "www.instagram.com") and parsed.path.startswith("/share/"):
+        return True
+    # File hosts also have video extractors. Respect explicit file downloads.
+    if parsed.hostname in ("dropbox.com", "www.dropbox.com"):
+        query = parse_qs(parsed.query)
+        if any("1" in query.get(key, []) for key in ("dl", "raw")):
+            return False
+    return any(ie.ie_key() != "Generic" and ie.working() and ie.suitable(url)
+               for ie in gen_extractor_classes())
 
 
 class ApiServer:

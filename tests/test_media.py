@@ -34,6 +34,7 @@ class MediaTests(unittest.TestCase):
             self.assertTrue(Path(ydl.params["ffmpeg_location"]).is_file())
             output = Path(ydl.params["outtmpl"]["default"]).parent / "test.mp4"
             output.write_bytes(b"test")
+            ydl.params["post_hooks"][0](str(output))
             return {}
 
         with tempfile.TemporaryDirectory() as folder, \
@@ -46,3 +47,44 @@ class MediaTests(unittest.TestCase):
             self.assertEqual(job.state, State.FINISHED, job.error)
             self.assertEqual(job.path.read_bytes(), b"test")
             self.assertEqual(os.environ["PATH"], search_path)
+
+    def test_routing(self):
+        from app.api_server import looks_like_media
+        for url in ("https://www.instagram.com/reels/DfukHEXz3_Y/",
+                    "https://www.instagram.com/share/reel/example/",
+                    "https://soundcloud.com/example/song",
+                    "https://example.org/live.m3u8?i=1", "https://example.org/a.mpd"):
+            self.assertTrue(looks_like_media(url), url)
+        for url in ("https://instagram.com.example.org/test.zip",
+                    "https://www.dropbox.com/s/example/notes.pdf?dl=1",
+                    "https://example.org/test.mp4", "https://example.org/get?id=42"):
+            self.assertFalse(looks_like_media(url), url)
+
+    def test_instagram_transport_and_empty_response(self):
+        from yt_dlp.extractor.instagram import InstagramIE
+        with yt_dlp.YoutubeDL({"quiet": True}) as ydl:
+            self.assertTrue(InstagramIE(ydl)._can_impersonate)
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            yt_dlp.YoutubeDL, "extract_info",
+            side_effect=yt_dlp.utils.DownloadError("Instagram sent an empty media response")
+        ):
+            job = Download("ig", "https://www.instagram.com/reels/test/", "reel", folder, kind="media")
+            MediaManager(folder)._run(job, "best")
+            self.assertEqual(job.state, State.ERROR)
+            self.assertIn("GrabIt extension", job.error)
+            self.assertEqual(list(Path(folder).iterdir()), [])
+
+    def test_multi_item_outputs_and_uncommon_extensions(self):
+        def extract(ydl, url, download):
+            folder = Path(ydl.params["outtmpl"]["default"]).parent
+            for name in ("first.mov", "second.ogg"):
+                path = folder / name
+                path.write_bytes(b"media")
+                ydl.params["post_hooks"][0](str(path))
+            return {}
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(yt_dlp.YoutubeDL, "extract_info", extract):
+            job = Download("multi", "https://example.org/", "test", folder, kind="media")
+            MediaManager(folder)._run(job, "best")
+            self.assertEqual(job.state, State.FINISHED, job.error)
+            self.assertEqual(sorted(p.name for p in Path(folder).iterdir()), ["first.mov", "second.ogg"])

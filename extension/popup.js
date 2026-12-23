@@ -158,8 +158,10 @@ async function init() {
 
   // prefill with the active tab's URL
   let tabUrl = "";
+  let tabId;
   try {
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    tabId = tabs[0]?.id;
     if (tabs[0] && tabs[0].url && /^https?:/i.test(tabs[0].url))
       tabUrl = tabs[0].url;
   } catch {}
@@ -169,10 +171,18 @@ async function init() {
     const url = $("url").value.trim();
     if (!/^https?:\/\//i.test(url) || !$("url").validity.valid)
       return toast("Enter an HTTP or HTTPS link", false);
+    const quality = $("quality").value || undefined;
+    let source;
+    if (url === tabUrl && /(^|\.)instagram\.com$/i.test(new URL(url).hostname)) {
+      source = await chrome.tabs.sendMessage(tabId, {
+        type: "instagramSource", url, quality,
+      }).catch(() => null);
+    }
     const res = await send({
       type: "add",
-      url,
-      quality: $("quality").value || undefined,
+      url: source || url,
+      kind: source ? "media" : undefined,
+      quality,
       referer: url === tabUrl ? tabUrl : "",
     });
     if (res && res.ok) {
