@@ -21,7 +21,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (QApplication, QFileDialog, QMainWindow, QMenu,
                                QMessageBox, QSystemTrayIcon)
 
-from . import browsers, settings
+from . import browsers, platforms, settings
 from .api_server import looks_like_media, probe_url
 from .engine import State, guess_filename, MAX_CONNECTIONS
 from .version import __version__
@@ -67,7 +67,7 @@ class Bridge(QObject):
         self.win, self.mgr, self.media = win, mgr, media
         self.prefs = settings.load()
         self.prefs.update(dest=str(mgr.dest_dir), autostart=settings.autostart_enabled())
-        self.updater = Updater(self)
+        self.updater = Updater(self) if platforms.WINDOWS else None
         self.browsers = win.api.browsers if win.api else browsers.Connections()
         self.detected = browsers.detect()
         self.files = {}
@@ -149,6 +149,7 @@ class Bridge(QObject):
             rows.append(row)
         state = json.dumps(dict(jobs=rows, files=list(self.files.values()), prefs=self.prefs, max_connections=MAX_CONNECTIONS,
                                 storage=storage, dark=dark, version=__version__, speeds=self.speeds,
+                                windows=platforms.WINDOWS, tray=self.win.tray is not None,
                                 browsers=self.browsers.snapshot(self.detected),
                                 extensionFolder=str(browsers.extension_dir())))
         if state != self.previous:
@@ -169,7 +170,7 @@ class Bridge(QObject):
         dest.mkdir(parents=True, exist_ok=True)
         if prefs["autostart"] != self.prefs["autostart"]:
             if not settings.set_autostart(prefs["autostart"]):
-                raise OSError("Could not change Windows startup settings")
+                raise OSError("Could not change startup settings")
         settings.save(prefs)
         self.prefs = prefs
         if self.mgr.dest_dir != dest:
@@ -195,6 +196,8 @@ class Bridge(QObject):
         if action == "ready":
             self.previous = None
         elif action in ("checkUpdate", "installUpdate"):
+            if self.updater is None:
+                raise ValueError("In-app updates are unavailable on this platform.")
             self.updater.start(action == "installUpdate")
         elif action == "settings":
             self.configure(x)
@@ -256,8 +259,8 @@ class Bridge(QObject):
             elif action == "reveal":
                 if os.name == "nt" and path.exists():
                     subprocess.Popen(["explorer.exe", "/select,", str(path)])
-                else:
-                    QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
+                elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent))):
+                    raise OSError("Could not open the containing folder.")
             elif not path.is_file():
                 raise OSError("This file is no longer available.")
             elif action == "delete":
@@ -280,7 +283,8 @@ class GrabItWindow(QMainWindow):
         super().__init__()
         self.api = api
         self.setWindowTitle("GrabIt")
-        self.setWindowIcon(QIcon(str(ROOT.parent / "assets/grabit.ico")))
+        icon = "grabit.ico" if platforms.WINDOWS else "grabit.png"
+        self.setWindowIcon(QIcon(str(ROOT.parent / "assets" / icon)))
         self.setWindowFlag(Qt.FramelessWindowHint)
         self.resize(1240, 860)
         self.setMinimumSize(950, 620)

@@ -12,6 +12,7 @@ from app.version import __version__
 
 
 class BrowserTests(unittest.TestCase):
+    @unittest.skipUnless(browsers.os.name == "nt", "Windows installation paths")
     def test_candidates_and_setup(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

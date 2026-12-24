@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 import yt_dlp
 from yt_dlp.utils import DownloadCancelled
 
-from .engine import Download, State, unique_path
+from .engine import Download, State, finish_file
 
 HEIGHTS = {
     "best": None,
@@ -71,7 +71,7 @@ def build_format(quality: str) -> str:
 
 
 def media_template(job_dir: Path, url: str) -> str:
-    """Leave space for Windows temporary, fragment and merge suffixes."""
+    """Leave space for temporary, fragment and merge suffixes."""
     host = urlparse(url).hostname or ""
     # Generic extraction can use a signed CDN URL for both title and ID.
     # Never include those opaque values in a local filename.
@@ -79,9 +79,12 @@ def media_template(job_dir: Path, url: str) -> str:
         label = "Instagram video" if host.endswith(".cdninstagram.com") else "Media"
         stem = f"{label} [{job_dir.name}]"
     else:
-        # A Unicode code point can take two Windows UTF-16 code units.
-        units = len(str(job_dir.absolute()).encode("utf-16-le")) // 2
-        budget = min(96, (259 - units - 48) // 2)
+        if os.name == "nt":
+            units = len(str(job_dir.absolute()).encode("utf-16-le")) // 2
+            budget = min(96, (259 - units - 48) // 2)
+        else:
+            # Linux limits each filename component in bytes, up to four per character.
+            budget = (255 - 55) // 4
         if budget < 16:
             stem = "media-%(autonumber)s"
         else:
@@ -171,7 +174,7 @@ class MediaManager:
             "retries": 3,
             "fragment_retries": 5,
             "progress_hooks": [hook],
-            "windowsfilenames": True,
+            "windowsfilenames": os.name == "nt",
         }
         if ff:
             opts["ffmpeg_location"] = ff
@@ -201,8 +204,7 @@ class MediaManager:
             if not files or any(p.parent != job_dir or not p.is_file() for p in files):
                 raise RuntimeError("download finished but no output file found")
             for produced in files:
-                final = unique_path(out_dir / produced.name)
-                os.replace(produced, final)
+                final = finish_file(produced, out_dir / produced.name)
             # The completed row opens the last item, as in earlier releases.
             try:  # tidy up the job dir
                 job_dir.rmdir()

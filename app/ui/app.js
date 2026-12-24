@@ -532,7 +532,7 @@ function details() {
 }
 
 function browserPanel() {
-  const list = [...state.browsers].sort((a, b) => Number(b.installed) - Number(a.installed));
+  const list = state.browsers.filter(b => state.windows || b.version).sort((a, b) => Number(b.installed) - Number(a.installed));
   const rows = list.map(b => {
     const live = Boolean(b.version);
     const older = live && b.version.localeCompare(state.version, "en", { numeric: true }) < 0;
@@ -550,7 +550,8 @@ function browserPanel() {
   }).join("");
   return `<div class="between"><div><h3>Browser integration</h3>
     <p>Open GrabIt in a browser to check its connection and version.</p></div>
-    ${btn("browserScan", "Rescan")}</div><div class="browserList">${rows}</div>
+    ${state.windows ? btn("browserScan", "Rescan") : ""}</div>
+    ${rows ? `<div class="browserList">${rows}</div>` : "<p>No active connections. Use manual installation below.</p>"}
     <p>Repair reconnects the extension. If it’s missing or outdated, reload it from the extensions page.</p>`;
 }
 
@@ -636,26 +637,26 @@ function showSettings() {
       "<h3>Notifications</h3>",
       row(
         "Download complete",
-        "Show a Windows tray notification.",
-        toggle("notifications"),
+        state.tray ? "Show a desktop notification." : "Notifications require a system tray.",
+        state.tray ? toggle("notifications") : "",
       ),
     ],
     Advanced: [
       "<h3>Advanced</h3>",
-      row(
+      ...(state.windows ? [row(
         "Start with Windows",
         "Run GrabIt in the background at login.",
         toggle("autostart"),
-      ),
+      )] : []),
       row(
         "Start minimized to tray",
-        "Keep GrabIt running when you close the window.",
-        toggle("start_minimized"),
+        state.tray ? "Keep GrabIt running when you close the window." : "No system tray detected. Closing the window quits GrabIt.",
+        state.tray ? toggle("start_minimized") : "",
       ),
     ],
     "About GrabIt": [
       `<h3>GrabIt ${state.version}</h3><p>Desktop download manager</p>`,
-      row(
+      ...(state.windows ? [row(
         "Check for updates automatically",
         "GrabIt will ask before downloading a new version.",
         toggle("updates"),
@@ -664,7 +665,7 @@ function showSettings() {
         "Stable releases",
         "Updates come from Dineth2006/grabit on GitHub.",
         btn("checkUpdate", "Check for updates"),
-      ),
+      )] : ["<p>Linux development build. In-app updates are unavailable.</p>"]),
     ],
   };
   settings.innerHTML =
@@ -884,7 +885,7 @@ document.addEventListener("click", (event) => {
     case "section":
       section = v;
       showSettings();
-      if (v === "Browser integration") send("browserScan", "silent");
+      if (state.windows && v === "Browser integration") send("browserScan", "silent");
       break;
     case "theme":
       send("settings", { theme: v });

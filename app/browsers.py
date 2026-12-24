@@ -42,6 +42,8 @@ def extension_dir():
 
 
 def candidates(key):
+    if os.name != "nt":
+        return
     rel = Path(BROWSERS[key][2])
     paths = [rel]
     if key in ("opera", "gx"):
@@ -51,7 +53,7 @@ def candidates(key):
         if os.environ.get(var):
             for path in paths:
                 yield Path(os.environ[var]) / sub / path
-    if os.name != "nt" or key in ("opera", "gx"):
+    if key in ("opera", "gx"):
         return
     import winreg
     location = r"Software\Microsoft\Windows\CurrentVersion\App Paths" + "\\" + rel.name

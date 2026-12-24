@@ -29,6 +29,8 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("GrabIt")
+    if sys.platform.startswith("linux"):
+        app.setDesktopFileName("grabit")
     if len(sys.argv) == 3 and sys.argv[1] == "--browser-setup":
         from .browsers import BROWSERS, open_setup
         for key in dict.fromkeys(sys.argv[2].split(",")):
@@ -54,6 +56,7 @@ def main() -> int:
     if not server.listen(name):
         return 1
 
+    settings.USER_DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
     st = settings.load()
     dest = Path(os.environ.get("GRABIT_DEST", str(st["dest"])))
     dest.mkdir(parents=True, exist_ok=True)
