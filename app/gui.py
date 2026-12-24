@@ -78,6 +78,14 @@ class Bridge(QObject):
         self.speeds = []
         self.previous = None
 
+    def open_folder(self, folder):
+        directory = Path(folder)
+        if not platforms.WINDOWS and not shutil.which("xdg-open") and platforms.linux.open_wsl_folder(directory):
+            return
+        if QDesktopServices.openUrl(QUrl.fromLocalFile(str(directory))):
+            return
+        self.error.emit(f"Could not open folder: {directory}")
+
     def receive_files(self, root, files):
         self.scanning = False
         if str(self.mgr.dest_dir) == root:
@@ -120,7 +128,7 @@ class Bridge(QObject):
                     if self.prefs["finish"] == "Show completed":
                         self.result.emit('{"page":"completed"}')
                     elif self.prefs["finish"] == "Open folder":
-                        QDesktopServices.openUrl(QUrl.fromLocalFile(d.dest_dir))
+                        self.open_folder(d.dest_dir)
         if not self.scanning and now - self.last_scan >= 5:
             self.last_scan = now
             self.scanning = True
@@ -211,7 +219,7 @@ class Bridge(QObject):
             folder = browsers.extension_dir()
             if not (folder / "manifest.json").is_file():
                 raise ValueError("Extension files missing. Run GrabIt setup again to restore them.")
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+            self.open_folder(folder)
         elif action == "browserCopy":
             QApplication.clipboard().setText(str(browsers.extension_dir()))
             self.result.emit(json.dumps(dict(browserMessage="Extension folder path copied.")))
@@ -248,7 +256,7 @@ class Bridge(QObject):
                 if d.state == State.FINISHED:
                     mgr.remove(d.id)
         elif action == "folder":
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(mgr.dest_dir)))
+            self.open_folder(mgr.dest_dir)
         elif action in ("pause", "resume", "cancel", "remove", "start_now"):
             getattr(mgr, action)(x)
         elif action in ("open", "reveal", "preview", "delete"):
@@ -259,8 +267,8 @@ class Bridge(QObject):
             elif action == "reveal":
                 if os.name == "nt" and path.exists():
                     subprocess.Popen(["explorer.exe", "/select,", str(path)])
-                elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent))):
-                    raise OSError("Could not open the containing folder.")
+                else:
+                    self.open_folder(path.parent)
             elif not path.is_file():
                 raise OSError("This file is no longer available.")
             elif action == "delete":
@@ -303,7 +311,8 @@ class GrabItWindow(QMainWindow):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.bridge.tick)
         self.timer.start(400)
-        QApplication.instance().installEventFilter(self)
+        if platforms.WINDOWS:
+            QApplication.instance().installEventFilter(self)
         self.tray = None
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray = QSystemTrayIcon(self.windowIcon(), self)
@@ -314,6 +323,13 @@ class GrabItWindow(QMainWindow):
             self.tray.activated.connect(lambda reason: self.restore()
                                         if reason == QSystemTrayIcon.Trigger else None)
             self.tray.show()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        # A global Python event filter can crash when Qt wraps private WebEngine
+        # objects on Linux. The top-level QWindow receives pointer events first.
+        if not platforms.WINDOWS and self.windowHandle():
+            self.windowHandle().installEventFilter(self)
 
     def restore(self):
         self.showNormal()

@@ -2,6 +2,8 @@
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 
 
 def _xdg(key, fallback):
@@ -29,3 +31,23 @@ def downloads():
             if Path(value).is_absolute():
                 return Path(value)
     return Path.home() / "Downloads"
+
+
+def open_wsl_folder(folder: Path) -> bool:
+    """Use Explorer for directories on WSL installations without a file manager."""
+    if not os.environ.get("WSL_DISTRO_NAME") or not folder.is_dir():
+        return False
+    explorer = shutil.which("explorer.exe")
+    convert = shutil.which("wslpath")
+    if not explorer or not convert:
+        return False
+    try:
+        path = subprocess.check_output(
+            [convert, "-w", str(folder.resolve())], text=True, timeout=3
+        ).rstrip("\r\n")
+        if not path:
+            return False
+        subprocess.Popen([explorer, path])
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False

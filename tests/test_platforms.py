@@ -45,6 +45,21 @@ class PlatformTests(unittest.TestCase):
             self.assertEqual(settings.load()["theme"], "dark")
             self.assertFalse(settings.load()["browser_prompts"])
 
+    def test_wsl_fallback_only_opens_directories(self):
+        with patch.dict(os.environ, WSL_DISTRO_NAME="Ubuntu"), \
+                patch("shutil.which", side_effect=lambda name: name), \
+                patch("subprocess.check_output", return_value="C:\\My Files\n") as convert, \
+                patch("subprocess.Popen") as launch:
+            file = self.root / "installer.exe"
+            file.touch()
+            self.assertFalse(linux.open_wsl_folder(file))
+            launch.assert_not_called()
+            self.assertTrue(linux.open_wsl_folder(self.root))
+            self.assertEqual(convert.call_args.args[0], ["wslpath", "-w", str(self.root.resolve())])
+            launch.assert_called_once_with(["explorer.exe", "C:\\My Files"])
+            os.environ["WSL_DISTRO_NAME"] = ""
+            self.assertFalse(linux.open_wsl_folder(self.root))
+
     def test_existing_file_is_preserved(self):
         target = self.root / "report.pdf"
         target.write_bytes(b"old")
