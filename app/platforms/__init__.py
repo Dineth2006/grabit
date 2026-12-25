@@ -19,8 +19,8 @@ def profile_dirs():
 
 
 def autostart_enabled():
-    return WINDOWS and windows.autostart_enabled()
+    return desktop.autostart_enabled()
 
 
 def set_autostart(on):
-    return WINDOWS and windows.set_autostart(on)
+    return desktop.set_autostart(on)

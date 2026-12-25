@@ -11,9 +11,9 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from . import settings
+from . import platforms, settings
 from .api_server import ApiServer
-from .engine import DownloadManager
+from .engine import DownloadManager, State
 from .gui import GrabItWindow
 from .ytdlp import MediaManager
 
@@ -86,6 +86,18 @@ def main() -> int:
     checkpoint = QTimer()
     checkpoint.timeout.connect(mgr.checkpoint)
 
+    if "--service" in sys.argv and not platforms.WINDOWS and st["notifications"]:
+        # A login service has no visible window. Its timer stops on promotion.
+        seen = {d.id for d in mgr.list() if d.state == State.FINISHED}
+
+        def notify_finished():
+            for job in mgr.list():
+                if job.state == State.FINISHED and job.id not in seen:
+                    seen.add(job.id)
+                    platforms.linux.notify(job.filename)
+
+        checkpoint.timeout.connect(notify_finished)
+
     def show_window():
         nonlocal win
         if win is None:
@@ -110,7 +122,8 @@ def main() -> int:
         checkpoint.start(3000)
     else:
         win = GrabItWindow(mgr, media, api)
-        if not st["start_minimized"] or not win.tray:
+        if (not st["start_minimized"] or not win.tray
+                or (not platforms.WINDOWS and not st["setup_complete"])):
             win.show()
 
     code = app.exec()

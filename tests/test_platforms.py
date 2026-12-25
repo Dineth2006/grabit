@@ -45,6 +45,30 @@ class PlatformTests(unittest.TestCase):
             self.assertEqual(settings.load()["theme"], "dark")
             self.assertFalse(settings.load()["browser_prompts"])
 
+    def test_login_registration_uses_xdg_and_preserves_foreign_entries(self):
+        with patch.dict(os.environ, XDG_CONFIG_HOME=str(self.root)), \
+                patch("sys.argv", [str(self.root / "GrabIt app" / "grabit")]):
+            entry = self.root / "autostart/grabit.desktop"
+            self.assertFalse(linux.autostart_enabled())
+            self.assertTrue(linux.set_autostart(True))
+            self.assertTrue(linux.autostart_enabled())
+            self.assertIn('" --service', entry.read_text())
+            self.assertTrue(linux.set_autostart(False))
+            self.assertFalse(entry.exists())
+            entry.write_text("Unrelated entry")
+            self.assertFalse(linux.set_autostart(True))
+            self.assertFalse(linux.set_autostart(False))
+            self.assertEqual(entry.read_text(), "Unrelated entry")
+
+    @unittest.skipUnless(os.name == "posix", "Linux desktop integration")
+    def test_desktop_notifications(self):
+        with patch.object(linux, "notification_tool", return_value=None):
+            self.assertFalse(linux.notify("file.zip"))
+        with patch.object(linux, "notification_tool", return_value="/usr/bin/notify-send"), \
+                patch("PySide6.QtCore.QProcess.startDetached", return_value=(True, 42)) as send:
+            self.assertTrue(linux.notify("<report>&.pdf"))
+            self.assertEqual(send.call_args.args[1][-1], "&lt;report&gt;&amp;.pdf")
+
     def test_wsl_fallback_only_opens_directories(self):
         with patch.dict(os.environ, WSL_DISTRO_NAME="Ubuntu"), \
                 patch("shutil.which", side_effect=lambda name: name), \

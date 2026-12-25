@@ -6,6 +6,9 @@ function detectedBrowser() {
   if (/OPRGX|Opera GX/i.test(ua)) return "gx";
   if (/OPR\//.test(ua)) return "opera";
   if (/Vivaldi/i.test(ua)) return "vivaldi";
+  const brands = navigator.userAgentData?.brands || [];
+  if (/Linux/.test(ua) && brands.some(b => b.brand === "Chromium") &&
+      !brands.some(b => b.brand === "Google Chrome")) return "chromium";
   return "chrome";
 }
 

@@ -70,6 +70,7 @@ class Bridge(QObject):
         self.updater = Updater(self) if platforms.WINDOWS else None
         self.browsers = win.api.browsers if win.api else browsers.Connections()
         self.detected = browsers.detect()
+        self.desktop_notifications = not platforms.WINDOWS and bool(platforms.linux.notification_tool())
         self.files = {}
         self.scanning = False
         self.scanned.connect(self.receive_files)
@@ -122,8 +123,10 @@ class Bridge(QObject):
             if d.state == State.FINISHED and d.id not in self.seen:
                 self.seen.add(d.id)
                 self.last_scan = 0
-                if self.win.tray and self.prefs["notifications"]:
-                    self.win.tray.showMessage("Download complete", d.filename)
+                if self.prefs["notifications"]:
+                    notified = self.desktop_notifications and platforms.linux.notify(d.filename)
+                    if not notified and self.win.tray:
+                        self.win.tray.showMessage("Download complete", d.filename)
                 if not active and not any(j.state == State.PENDING for j in jobs):
                     if self.prefs["finish"] == "Show completed":
                         self.result.emit('{"page":"completed"}')
@@ -158,6 +161,7 @@ class Bridge(QObject):
         state = json.dumps(dict(jobs=rows, files=list(self.files.values()), prefs=self.prefs, max_connections=MAX_CONNECTIONS,
                                 storage=storage, dark=dark, version=__version__, speeds=self.speeds,
                                 windows=platforms.WINDOWS, tray=self.win.tray is not None,
+                                canNotify=self.desktop_notifications or self.win.tray is not None,
                                 browsers=self.browsers.snapshot(self.detected),
                                 extensionFolder=str(browsers.extension_dir())))
         if state != self.previous:
@@ -179,7 +183,12 @@ class Bridge(QObject):
         if prefs["autostart"] != self.prefs["autostart"]:
             if not settings.set_autostart(prefs["autostart"]):
                 raise OSError("Could not change startup settings")
-        settings.save(prefs)
+        try:
+            settings.save(prefs)
+        except OSError:
+            if prefs["autostart"] != self.prefs["autostart"]:
+                settings.set_autostart(self.prefs["autostart"])
+            raise
         self.prefs = prefs
         if self.mgr.dest_dir != dest:
             self.files = {}
@@ -207,6 +216,13 @@ class Bridge(QObject):
             if self.updater is None:
                 raise ValueError("In-app updates are unavailable on this platform.")
             self.updater.start(action == "installUpdate")
+        elif action == "finishSetup" and not platforms.WINDOWS:
+            # Only apply the wizard fields after the user confirms the summary.
+            allowed = {"theme", "dest", "slots", "threads", "limit", "browser_prompts",
+                       "autostart", "notifications"}
+            changes = {k: v for k, v in x.items() if k in allowed}
+            self.configure(dict(changes, setup_complete=True))
+            self.result.emit(json.dumps({"setupSaved": True}))
         elif action == "settings":
             self.configure(x)
         elif action == "browserScan":
@@ -227,7 +243,7 @@ class Bridge(QObject):
             self.browsers.request(x, "manage" if action == "browserManage" else "repair")
             self.result.emit(json.dumps(dict(browserMessage="Request sent. Open the extension popup to check in now.")))
         elif action == "reset":
-            self.configure(settings.defaults())
+            self.configure(dict(settings.defaults(), setup_complete=self.prefs["setup_complete"]))
         elif action == "browse":
             folder = QFileDialog.getExistingDirectory(self.win, "Download folder", str(mgr.dest_dir))
             if folder and x == "settings":

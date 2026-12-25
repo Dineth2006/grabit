@@ -9,8 +9,8 @@ Fedora Workstation and Fedora KDE on x86-64 come first. A friend will test the R
 | Platform paths, desktop capabilities, file handling and regression tests | Complete |
 | Launch the full Linux UI under Ubuntu WSLg and exercise media runtimes | Complete |
 | Fedora container build, RPM and tester handoff | Complete |
-| First launch, browser discovery, login startup and desktop integration | Next |
-| Fedora hardware feedback, fixes and retesting | Planned |
+| First launch, browser discovery, login startup and desktop integration | Complete |
+| Fedora hardware feedback, fixes and retesting | Next |
 | Debian package and AppImage | Planned |
 | Linux update verification and automated builds | Planned |
 | Windows and Linux release candidate, final checks and approval | Planned |
@@ -47,15 +47,23 @@ For test runs, set GRABIT_DATA and GRABIT_DEST to disposable folders in Ubuntu b
 
 ## Fedora 45 preview
 
-The [Fedora build instructions](packaging/fedora/README.md) cover x86-64 packaging. Use the tester ZIP for 1.4.0~alpha1-2.fc45 under output/fedora. The earlier revision exposed a stale socket after a forced stop. Linux now uses an abstract local socket, and the restart test passes.
+The [Fedora build instructions](packaging/fedora/README.md) cover x86-64 packaging. Use the tester ZIP for 1.4.0~alpha1-3.fc45 under output/fedora. The earlier revision exposed a stale socket after a forced stop. Linux now uses an abstract local socket, and the restart test passes.
 
 - Tested in a separate Fedora 45 container with two CPUs, a 3 GiB limit and Xvfb. Confirmed install, upgrade, file integrity, second launch, recovery after termination, removal with personal data retained, and reinstall.
 - The installed package passed 28 Python tests with one Windows-only skip. Idle proportional memory measured about 466 MiB across the desktop app and WebEngine processes in one sample.
 - The unsigned ZIP includes an RPM, checksum, [tester guide](packaging/fedora/TESTING.md) and read-only diagnostics. It has not been sent or published. Confirm actual desktop edition, native graphics, browser handoff and resource usage with the tester.
 
+## Linux desktop integration
+
+- The first interactive launch presents a four-step guide. It keeps changes in memory until Finish setup. Skip setup and Escape discard edits. Reopen the guide in Settings → Advanced. Existing preview users see their preferences prefilled.
+- GrabIt checks PATH for native Chrome, Chromium, Edge, Brave, Opera and Vivaldi. Browser choices start unchecked. Setup opens a local guide for each selected browser. Manual installation remains available. Sandboxed browser editions may need a separate accessible copy. Firefox integration is pending.
+- Start at login is opt-in. GrabIt writes an XDG autostart entry under the user's configuration directory and starts the background service. Turn it off before removing the RPM. Completion alerts use notify-send when available and fall back to the tray.
+- Tested upgrading from build 2 to build 3 on Fedora 45. Validated the generated desktop entry, launched it under a private desktop session, confirmed a local download triggered a notification with Dunst, and opened the app over the running service. Browser discovery and launching used test executables and mocks. Native browser permission dialogs, login after reboot and GNOME/KDE appearance still need real hardware.
+- Fedora and Ubuntu each passed 31 tests, with one Windows-only skip. Windows passed 28, with four Linux-only skips. All three extension suites passed.
+
 ## Next steps
 
-Implement first-launch setup, native Linux browser discovery and desktop integration. Preserve manual installation and explicit transfer approval. Review hardware feedback before extending packaging to other distributions.
+Collect Fedora hardware feedback using the tester guide. Check first-run setup, display scaling, login startup, notifications, browser approval and download behavior. Retest fixes before extending packaging to other distributions.
 
 ## Repeatable checks
 

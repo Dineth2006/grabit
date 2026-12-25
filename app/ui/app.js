@@ -158,11 +158,12 @@ function update(data) {
     pendingState = data;
     return;
   }
+  const previousBrowsers = JSON.stringify(state?.browsers);
   state = JSON.parse(data);
   prefs = state.prefs;
   document.documentElement.classList.toggle(
     "dark",
-    prefs.theme === "dark" || (prefs.theme === "system" && state.dark),
+    (draft || prefs).theme === "dark" || ((draft || prefs).theme === "system" && state.dark),
   );
   scheduled = state.jobs.filter(
     (d) => d.start_at > Date.now() / 1000 && d.state === "pending",
@@ -177,6 +178,12 @@ function update(data) {
   shell();
   if (!main.childElementCount) render();
   else refresh();
+  if (!state.windows && !prefs.setup_complete && !setupStarted) beginSetup();
+  if (wizard.open && previousBrowsers !== JSON.stringify(state.browsers)) {
+    for (const key of selectedBrowsers)
+      if (!state.browsers.some(b => b.key === key && b.installed && !b.version)) selectedBrowsers.delete(key);
+    if (step >= 2) showStep();
+  }
   if (settings.open && (settings.dataset.prefs !== JSON.stringify(prefs) ||
       (section === "Browser integration" && settings.dataset.browsers !== JSON.stringify(state.browsers))))
     showSettings();
@@ -531,8 +538,104 @@ function details() {
  ${btn("reveal", "Show in Explorer", "plain accent", d.id)}</div>`;
 }
 
+const slotOptions = [1, 2, 3, 4, 5, 6, 8, 10].map(n => [n, n === 1 ? "1 download" : n + " downloads"]);
+function themeOptions(theme, action) {
+  return `<div class="themes">${["Light", "Dark", "System"]
+   .map((t) => {
+     const key = t.toLowerCase(),
+       chosen = key === theme;
+     return btn(
+       action,
+       `<div class="sample ${key}"><i></i><i></i><i></i></div><div class="between">${t}<i>${chosen ? icon("completed", 14) : ""}</i></div>`,
+       chosen ? "chosen" : "",
+       key,
+     );
+   })
+   .join("")}</div>`;
+}
+
+const wizard = $("#wizard");
+const steps = ["Appearance", "Downloads", "Browsers", "Desktop"];
+let draft = null, step = 0, selectedBrowsers = new Set(), setupStarted = false;
+
+function beginSetup() {
+  if (settings.open) settings.close();
+  setupStarted = true;
+  draft = { ...prefs };
+  selectedBrowsers.clear();
+  step = 0;
+  send("browserScan", "silent");
+  showStep();
+  wizard.showModal();
+}
+
+function showStep() {
+  const row = (text, note, input) =>
+    `<label class="setting between"><div><b>${text}</b><p>${note}</p></div>${input}</label>`;
+  const toggle = key => `<input type="checkbox" data-draft="${key}" ${draft[key] ? "checked" : ""}>`;
+  const pick = (key, items) => select("setup-" + key, items, draft[key], `data-draft="${key}"`);
+  const available = state.browsers.filter(b => b.installed);
+  const browserRows = available.map(b => row(esc(b.name),
+    b.version ? "Connected · v" + esc(b.version) : "Open setup guide after finishing",
+    b.version ? icon("completed") : `<input type="checkbox" data-browser="${b.key}"
+      ${selectedBrowsers.has(b.key) ? "checked" : ""}>`)).join("");
+  const pages = [
+    ["Welcome to GrabIt", "Choose a theme. System follows your desktop appearance.",
+      themeOptions(draft.theme, "draftTheme") +
+      `<div class="setupHint flex">${icon("settings")}You can change these choices later in Settings.</div>`],
+    ["Set up downloads", "Choose where to save files and how much bandwidth to use.",
+      `<div class="location flex"><div class="field">${icon("files")}
+       <span class="ellipsis" title="${esc(draft.dest)}">${esc(draft.dest)}</span></div>
+       ${btn("browse", "Change…", "", "setup")}</div>` +
+      row("Threads per download", "Parallel connections for each file.", pick("threads", threads)) +
+      row("Simultaneous downloads", "Limit how many files run together.", pick("slots", slotOptions)) +
+      row("Speed limit", "Choose a limit per download.", pick("limit", limits))],
+    ["Connect browsers", "Select browsers to open their guides. Approve the extension in each browser.",
+      (browserRows || "<p class='setupHint'>No supported native browser detected. You can load the extension manually in a compatible Chromium browser.</p>") +
+      `<div class="flex setupManual">${btn("browserFolder", icon("files") + "Open extension folder")}
+       ${btn("browserCopy", "Copy path")}${btn("browserScan", "Rescan")}</div>` +
+      row("Ask before downloading", "Off keeps transfers in the browser. You can still send links manually.", toggle("browser_prompts"))],
+    ["Make GrabIt yours", "Choose how GrabIt works with your Linux desktop.",
+      row("Start at login", "Run in the background. Open GrabIt from the applications menu.", toggle("autostart")) +
+      (state.canNotify ? row("Download complete", "Show a desktop notification.", toggle("notifications")) :
+        "<p>Desktop notifications are unavailable in this session.</p>") +
+      `<div class="setupHint">${icon("files")}<span>${esc(draft.dest)}</span>
+        <p>${draft.threads} threads per file · ${draft.slots} at a time · ${selectedBrowsers.size} browser guides selected</p></div>`]
+  ];
+  const [heading, sub, body] = pages[step];
+  wizard.innerHTML = `<div class="setupSteps flex">${steps.map((label, i) =>
+      `<span class="flex ${i <= step ? "reached" : ""}" ${i === step ? 'aria-current="step"' : ""}>
+      <i>${i < step ? icon("completed", 14) : i + 1}</i>${label}</span>`).join("")}</div>
+    <h2 id="wizardTitle" tabindex="-1">${heading}</h2><p>${sub}</p>
+    <div class="setupBody">${body}</div>
+    <div class="actions flex">${btn("skipSetup", "Skip setup", "plain")}
+    ${step ? btn("previousStep", "Back") : ""}
+    ${btn("nextStep", step === steps.length - 1 ? "Finish setup" : "Continue", "primary")}</div>`;
+  $("#wizardTitle").focus();
+}
+
+wizard.oncancel = event => {
+  event.preventDefault();
+  saveSetup(true);
+};
+wizard.onchange = event => {
+  const {draft: key, browser} = event.target.dataset;
+  if (browser) {
+    if (event.target.checked) selectedBrowsers.add(browser);
+    else selectedBrowsers.delete(browser);
+  } else if (key) {
+    draft[key] = event.target.type === "checkbox" ? event.target.checked : +event.target.value;
+  }
+};
+function saveSetup(skip) {
+  if (wizard.dataset.saving || !draft) return;
+  wizard.dataset.saving = skip ? "skip" : "finish";
+  send("finishSetup", skip ? {} : draft);
+}
+
+
 function browserPanel() {
-  const list = state.browsers.filter(b => state.windows || b.version).sort((a, b) => Number(b.installed) - Number(a.installed));
+  const list = state.browsers.filter(b => state.windows || b.installed).sort((a, b) => Number(b.installed) - Number(a.installed));
   const rows = list.map(b => {
     const live = Boolean(b.version);
     const older = live && b.version.localeCompare(state.version, "en", { numeric: true }) < 0;
@@ -550,7 +653,7 @@ function browserPanel() {
   }).join("");
   return `<div class="between"><div><h3>Browser integration</h3>
     <p>Open GrabIt in a browser to check its connection and version.</p></div>
-    ${state.windows ? btn("browserScan", "Rescan") : ""}</div>
+    ${btn("browserScan", "Rescan")}</div>
     ${rows ? `<div class="browserList">${rows}</div>` : "<p>No active connections. Use manual installation below.</p>"}
     <p>Repair reconnects the extension. If it’s missing or outdated, reload it from the extensions page.</p>`;
 }
@@ -575,18 +678,7 @@ function showSettings() {
   const toggle = (key) =>
     `<input type="checkbox" aria-label="${key}" data-pref="${key}" ${prefs[key] ? "checked" : ""}>`;
   const appearance = `<h3>Appearance</h3><p>Choose how GrabIt looks on your desktop.</p>
- <div class="themes">${["Light", "Dark", "System"]
-   .map((t) => {
-     const key = t.toLowerCase(),
-       chosen = key === prefs.theme;
-     return btn(
-       "theme",
-       `<div class="sample ${key}"><i></i><i></i><i></i></div><div class="between">${t}<i>${chosen ? icon("completed", 14) : ""}</i></div>`,
-       chosen ? "chosen" : "",
-       key,
-     );
-   })
-   .join("")}</div>`;
+ ${themeOptions(prefs.theme, "theme")}`;
   const location = `<h3>Download location</h3><p>New files are saved here by default.</p>
  <div class="location flex"><div class="field">${icon("files")}<span class="ellipsis">${esc(prefs.dest)}</span></div>${btn("browse", "Change…", "", "settings")}</div>`;
   const performance = `<h3>Performance</h3><p>Parallel connections split files into smaller, faster downloads.</p>
@@ -596,7 +688,7 @@ function showSettings() {
    "Limit how many files download at once.",
    pref(
      "slots",
-     [1, 2, 3, 4, 5, 6, 8, 10].map((n) => [n, n + " downloads"]),
+     slotOptions,
    ),
  )}
  ${row("Download speed limit", "Use your full available bandwidth.", pref("limit", limits))}`;
@@ -637,17 +729,18 @@ function showSettings() {
       "<h3>Notifications</h3>",
       row(
         "Download complete",
-        state.tray ? "Show a desktop notification." : "Notifications require a system tray.",
-        state.tray ? toggle("notifications") : "",
+        state.canNotify ? "Show a desktop notification." : "Notifications are unavailable in this session.",
+        state.canNotify ? toggle("notifications") : "",
       ),
     ],
     Advanced: [
       "<h3>Advanced</h3>",
-      ...(state.windows ? [row(
-        "Start with Windows",
+      ...(!state.windows ? [row("Setup guide", "Review your preferences and connect browsers.", btn("beginSetup", "Open setup"))] : []),
+      row(
+        state.windows ? "Start with Windows" : "Start at login",
         "Run GrabIt in the background at login.",
         toggle("autostart"),
-      )] : []),
+      ),
       row(
         "Start minimized to tray",
         state.tray ? "Keep GrabIt running when you close the window." : "No system tray detected. Closing the window quits GrabIt.",
@@ -811,7 +904,7 @@ function more(button, id) {
 function toast(text) {
   const box = $("#toast") || document.createElement("div");
   box.id = "toast";
-  (popup.open ? popup : settings.open ? settings : document.body).append(box);
+  (wizard.open ? wizard : popup.open ? popup : settings.open ? settings : document.body).append(box);
   box.hidden = false;
   box.textContent = text;
   clearTimeout(toastTimer);
@@ -834,6 +927,18 @@ document.addEventListener("click", (event) => {
   }
   const { action: a, value: v } = b.dataset;
   switch (a) {
+    case "beginSetup": beginSetup(); break;
+    case "draftTheme":
+      draft.theme = v;
+      document.documentElement.classList.toggle("dark", v === "dark" || (v === "system" && state.dark));
+      showStep();
+      break;
+    case "nextStep":
+      if (step === steps.length - 1) saveSetup(false);
+      else { step++; showStep(); }
+      break;
+    case "previousStep": step--; showStep(); break;
+    case "skipSetup": saveSetup(true); break;
     case "nav":
       navigate(v);
       break;
@@ -885,7 +990,7 @@ document.addEventListener("click", (event) => {
     case "section":
       section = v;
       showSettings();
-      if (state.windows && v === "Browser integration") send("browserScan", "silent");
+      if (v === "Browser integration") send("browserScan", "silent");
       break;
     case "theme":
       send("settings", { theme: v });
@@ -946,7 +1051,7 @@ document.addEventListener("change", (e) => {
   if (t.id === "delay") $("#custom").hidden = t.value !== "-1";
 });
 document.addEventListener("keydown", (e) => {
-  if (popup.open || settings.open) {
+  if (popup.open || settings.open || wizard.open) {
     if (
       e.key === "Enter" &&
       e.target.id === "url" &&
@@ -980,9 +1085,22 @@ popup.onclose = () => {
 new QWebChannel(qt.webChannelTransport, (channel) => {
   bridge = channel.objects.desktop;
   bridge.changed.connect(update);
-  bridge.error.connect(toast);
+  bridge.error.connect(text => { delete wizard.dataset.saving; toast(text); });
   bridge.result.connect((data) => {
     const r = JSON.parse(data);
+    if (r.setupSaved) {
+      const finish = wizard.dataset.saving === "finish";
+      delete wizard.dataset.saving;
+      wizard.close();
+      draft = null;
+      document.documentElement.classList.toggle("dark", prefs.theme === "dark" || (prefs.theme === "system" && state.dark));
+      if (finish) {
+        for (const key of selectedBrowsers)
+          if (state.browsers.some(b => b.key === key && b.installed && !b.version)) send("browserConnect", key);
+      }
+      send("ready");
+    }
+    if (r.folder && wizard.open) { draft.dest = r.folder; showStep(); }
     if (r.browserMessage) toast(r.browserMessage);
     if (r.updateStatus) toast(r.updateStatus);
     if (r.updateAvailable) {
@@ -997,7 +1115,7 @@ new QWebChannel(qt.webChannelTransport, (channel) => {
     }
     if (r.added) popup.close();
     if (r.page) navigate(r.page);
-    if (r.folder && $("#dest")) $("#dest").value = r.folder;
+    if (r.folder && !wizard.open && $("#dest")) $("#dest").value = r.folder;
     if (r.info) detected(r.url, r.info);
     if (r.preview === selected && $(".preview")) {
       image = r.image;

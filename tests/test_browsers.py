@@ -36,6 +36,26 @@ class BrowserTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         browsers.open_setup("chrome")
 
+    @unittest.skipUnless(browsers.sys.platform.startswith("linux"), "Linux executables")
+    def test_linux_native_discovery_and_guide(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.dict(browsers.os.environ, PATH=folder), patch("subprocess.Popen") as launch:
+            self.assertFalse(any(browsers.detect().values()))
+            for key, names in browsers.LINUX_COMMANDS.items():
+                exe = Path(folder, names[-1])
+                exe.touch()
+                self.assertFalse(browsers.detect()[key])
+                exe.chmod(0o755)
+                self.assertEqual(browsers.detect()[key], exe)
+                launch.assert_not_called()
+                browsers.open_setup(key)
+                command = launch.call_args.args[0]
+                self.assertEqual(command[0], str(exe))
+                fragment = parse_qs(urlsplit(command[1]).fragment)
+                self.assertEqual(fragment["address"], [browsers.BROWSERS[key][1]])
+                self.assertEqual(fragment["folder"], [str(browsers.extension_dir())])
+                launch.reset_mock()
+
     def test_status_is_live_and_commands_are_one_shot(self):
         c = browsers.Connections()
         origin = "chrome-extension://" + "b" * 32

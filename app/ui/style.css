@@ -1505,3 +1505,62 @@ textarea + * {
   .settingsBody nav { padding-right: 8px; }
   .settingsBody nav button { padding-inline: 6px; font-size: 11px; }
 }
+
+#wizard {
+  width: 620px;
+  max-width: calc(100vw - 32px);
+  overscroll-behavior: contain;
+}
+.setupSteps {
+  font-size: 11px;
+  color: var(--sub);
+  gap: 12px;
+  margin-bottom: 28px;
+}
+.setupSteps span { gap: 7px; }
+.setupSteps span:not(:last-child) { flex: 1; }
+.setupSteps span:not(:last-child)::after {
+  content: "";
+  height: 1px;
+  background: var(--line);
+  flex: 1;
+  margin-left: 5px;
+}
+.setupSteps i {
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-style: normal;
+}
+.setupSteps .reached { color: var(--accent); font-weight: 600; }
+.setupSteps .reached i { background: var(--tint); border-color: transparent; }
+.setupSteps [aria-current] i { background: var(--blue); color: var(--ink); }
+#wizardTitle { font-size: 21px; margin: 0 0 8px; outline: none; }
+#wizard p { color: var(--sub); line-height: 1.55; font-size: 12px; }
+#wizard .setting p { font-size: 11px; }
+.setupBody { margin: 20px 0 24px; min-height: 221px; }
+#wizard .setting { gap: 16px; }
+#wizard .setting + .setting { border-top: 1px solid var(--line); }
+#wizard .location { margin-bottom: 14px; }
+#wizard .field { background: var(--soft); }
+#wizard .setupHint {
+  background: var(--soft);
+  padding: 16px;
+  border-radius: 8px;
+  color: var(--sub);
+  margin-top: 18px;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.setupHint svg { color: var(--accent); vertical-align: middle; }
+.setupHint span { margin-left: 10px; color: var(--text); }
+.setupHint p { margin: 8px 0 0 28px; }
+.setupManual { gap: 10px; margin: 16px 0; }
+.setupManual button:last-child { margin-left: auto; }
+#wizard input { flex-shrink: 0; }
+#wizard .actions button:first-child { margin-right: auto; min-width: 0; }
+#wizard .actions { padding-top: 20px; }

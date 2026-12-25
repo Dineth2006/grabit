@@ -1,5 +1,6 @@
 """End-to-end Qt test with a temporary profile and a loopback download."""
 import json
+import sys
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -46,6 +47,9 @@ class Desktop(unittest.TestCase):
             self.addCleanup(server.shutdown)
             profile = root / "settings.json"
             self.enterContext(patch.multiple(settings, USER_DATA=root, SETTINGS_FILE=profile))
+            self.enterContext(patch.dict(os.environ, XDG_CONFIG_HOME=str(root / "config")))
+            if sys.platform.startswith("linux"):
+                self.enterContext(patch("app.browsers.detect", return_value={"chromium": Path("/usr/bin/chromium")}))
             mgr = DownloadManager(root)
             media = MediaManager(root)
             media.set_manager(mgr)
@@ -53,6 +57,29 @@ class Desktop(unittest.TestCase):
             self.window.resize(1240, 860)
             self.window.show()
             self.wait(lambda: self.js('!!document.querySelector("main .metrics")'))
+            if sys.platform.startswith("linux"):
+                self.wait(lambda: self.js('wizard.open'))
+                self.js('$("#wizard [data-value=dark]").click()')
+                self.assertTrue(self.js('document.documentElement.classList.contains("dark")'))
+                self.js('$("[data-action=nextStep]").click()')
+                self.js('$("#setup-slots").value=3; $("#setup-slots").dispatchEvent(new Event("change",{bubbles:true}))')
+                self.js('$("[data-action=nextStep]").click()')
+                self.assertFalse(self.js('$("[data-browser=chromium]").checked'))
+                self.js('$("[data-browser=chromium]").click()')
+                self.js('$("[data-action=nextStep]").click()')
+                self.assertFalse(self.js('$("[data-draft=autostart]").checked'))
+                self.js('$("[data-draft=autostart]").click()')
+                with patch("app.browsers.open_setup") as launch:
+                    self.js('$("[data-action=nextStep]").click()')
+                    self.wait(lambda: launch.called and self.js('!wizard.open'))
+                    launch.assert_called_once_with("chromium")
+                self.assertEqual(settings.load()["slots"], 3)
+                self.assertTrue(settings.load()["setup_complete"])
+                self.assertTrue(settings.autostart_enabled())
+                self.assertEqual(mgr.list(), [])
+                self.js('beginSetup(); $("#wizard [data-value=light]").click(); $("[data-action=skipSetup]").click()')
+                self.wait(lambda: self.js('!wizard.open'))
+                self.assertEqual(settings.load()["theme"], "dark")
             self.js('document.querySelector("[data-action=settings]").click()')
             self.assertTrue(self.js('settings.open'))
             self.js('document.querySelector("[data-value=dark]").click()')
@@ -66,7 +93,10 @@ class Desktop(unittest.TestCase):
                 self.js('document.querySelector("[data-pref=browser_prompts]").click()')
                 self.wait(lambda: json.loads(profile.read_text())["browser_prompts"] == expected)
             self.js('section="Advanced"; showSettings()')
-            self.assertEqual(self.js('!!document.querySelector("[data-pref=autostart]")'), platforms.WINDOWS)
+            self.assertTrue(self.js('!!document.querySelector("[data-pref=autostart]")'))
+            if sys.platform.startswith("linux"):
+                self.js('$("[data-pref=autostart]").click()')
+                self.wait(lambda: not settings.autostart_enabled())
             self.assertEqual(self.js('!!document.querySelector("[data-pref=start_minimized]")'),
                              self.window.tray is not None)
             self.js('section="About GrabIt"; showSettings()')

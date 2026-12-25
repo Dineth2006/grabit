@@ -5,7 +5,7 @@
 %global _binary_payload w6.zstdio
 Name: grabit
 Version: 1.4.0~alpha1
-Release: 2%{?dist}
+Release: 3%{?dist}
 Summary: GrabIt desktop download manager (Linux preview)
 License: LicenseRef-GrabIt
 URL: https://github.com/Dineth2006/grabit
@@ -13,7 +13,7 @@ ExclusiveArch: x86_64
 AutoReqProv: no
 Requires: python3.14
 Requires: libglvnd-glx libglvnd-egl libxkbcommon-x11 xcb-util-cursor xcb-util-wm xcb-util-keysyms xcb-util-image xcb-util-renderutil nss alsa-lib libXcomposite libXdamage libXrandr libXtst libXScrnSaver mesa-libgbm libdrm libwayland-client libwayland-cursor libwayland-egl fontconfig dejavu-sans-fonts at-spi2-core cups-libs libxkbfile libXext libXi libXfixes libXrender libXcursor libSM libICE mesa-dri-drivers libatomic
-Requires: xdg-utils
+Requires: xdg-utils libnotify
 
 %description
 A desktop manager for direct and media downloads, with an optional

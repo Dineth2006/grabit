@@ -38,6 +38,11 @@ vm.runInContext(fs.readFileSync("extension/integration.js","utf8"),ctx);
 (async()=>{
   await ctx.checkConnection();
   assert.equal(report.browser,"edge");
+  ctx.navigator.userAgent = "Mozilla/5.0 (X11; Linux x86_64) Chrome/138";
+  ctx.navigator.userAgentData = {brands:[{brand:"Chromium"}]};
+  assert.equal(ctx.detectedBrowser(),"chromium");
+  ctx.navigator.userAgentData.brands.push({brand:"Google Chrome"});
+  assert.equal(ctx.detectedBrowser(),"chrome");
   assert.equal(local.desktopPrompts,false);
   assert.equal(reloads,0);
   local.browserName="gx";
