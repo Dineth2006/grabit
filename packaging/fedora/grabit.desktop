@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=GrabIt
+GenericName=Download Manager
+Comment=Manage file and media downloads
+Exec=grabit
+Icon=grabit
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=Downloads;Queue;Transfers;
+StartupWMClass=grabit
+StartupNotify=true

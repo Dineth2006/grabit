@@ -1,0 +1,10 @@
+#!/usr/bin/python3.14 -ISB
+"""Use only the RPM's private wheels and Fedora's standard library."""
+import sys
+
+sys.path[:0] = ["/opt/grabit", "/opt/grabit/vendor"]
+
+from app.main import main
+
+if __name__ == "__main__":
+    raise SystemExit(main())

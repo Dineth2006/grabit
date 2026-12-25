@@ -4,18 +4,18 @@ Target release **v1.4.0** · Branch **feature/linux-support** · Base **v1.3.0**
 
 Fedora Workstation and Fedora KDE on x86-64 come first. A friend will test the RPM on real Fedora hardware. No VM required. Stay on this branch between sessions. Keep Windows and Linux on the same engine and UI. Leave the public version and release tags alone until the release is approved.
 
-| Day | Goal | Status |
-| --- | --- | --- |
-| 1 | Platform paths, desktop capabilities, file handling and regression tests | Complete |
-| 2 | Launch the full Linux UI under Ubuntu WSLg and exercise media runtimes | Complete |
-| 3 | Fedora container build, RPM and tester handoff | Next |
-| 4 | First launch, browser discovery, login startup and desktop integration | Planned |
-| 5 | Fedora hardware feedback, fixes and retesting | Planned |
-| 6 | Debian package and AppImage | Planned |
-| 7 | Linux update verification and automated builds | Planned |
-| 8 | Windows and Linux release candidate, final checks and approval | Planned |
+| Goal | Status |
+| --- | --- |
+| Platform paths, desktop capabilities, file handling and regression tests | Complete |
+| Launch the full Linux UI under Ubuntu WSLg and exercise media runtimes | Complete |
+| Fedora container build, RPM and tester handoff | Complete |
+| First launch, browser discovery, login startup and desktop integration | Next |
+| Fedora hardware feedback, fixes and retesting | Planned |
+| Debian package and AppImage | Planned |
+| Linux update verification and automated builds | Planned |
+| Windows and Linux release candidate, final checks and approval | Planned |
 
-## Day 1 handoff
+## Cross-platform compatibility
 
 - Windows keeps its existing profile, startup registry entry and installer updater.
 - Linux defaults to ~/.config/grabit/settings.json and ~/.local/share/grabit/ for downloads.json and api_port.txt. Absolute XDG_CONFIG_HOME and XDG_DATA_HOME overrides are supported. GRABIT_DATA overrides both roots for an isolated profile.
@@ -24,7 +24,7 @@ Fedora Workstation and Fedora KDE on x86-64 come first. A friend will test the R
 - HTTP and media downloads share collision protection. Tests include Unicode, broken symlinks, duplicate names, filesystems without hard links and stale browser events. Keep explicit user approval for every browser handoff.
 - Windows Qt tested with Linux controls simulated and the tray disabled. Ubuntu WSL ran backend tests with Python 3.14.4 and requests.
 
-## Day 2 handoff
+## Ubuntu WSLg verification
 
 Ubuntu 26.04 on WSL 2 ran the real Qt application as a regular user over WSLg Wayland. The Windows virtual environment is separate. Linux uses ~/.venvs/grabit with Python 3.14.4, PySide6 6.12.1, the project requirements, Node 24.19.0 and FFmpeg 9.0.2. The sandbox stayed enabled. This Ubuntu image needed these additional runtime packages.
 
@@ -45,11 +45,17 @@ wsl.exe -d Ubuntu --exec bash -lc 'cd /mnt/c/dev/grabit && ~/.venvs/grabit/bin/p
 
 For test runs, set GRABIT_DATA and GRABIT_DEST to disposable folders in Ubuntu before launching. Avoid routing real extension traffic into test sessions.
 
-## Resume on Day 3
+## Fedora 45 preview
 
-1. Confirm the feature branch and Docker Linux engine are available. Check which Fedora version, CPU architecture and desktop the tester uses. Target x86-64 Fedora Workstation and KDE first.
-2. Create the Fedora container build and an RPM. The Windows PyInstaller spec references Windows executables and DLLs. Include the PNG icon, desktop entry, bundled UI, fonts, extension, runtime dependencies and licenses.
-3. Exercise installation, startup, updates and removal in a clean environment. Include the RPM checksum, install/remove steps, testing checklist and privacy-safe feedback instructions. Keep distribution and publication subject to approval.
+The [Fedora build instructions](packaging/fedora/README.md) cover x86-64 packaging. Use the tester ZIP for 1.4.0~alpha1-2.fc45 under output/fedora. The earlier revision exposed a stale socket after a forced stop. Linux now uses an abstract local socket, and the restart test passes.
+
+- Tested in a separate Fedora 45 container with two CPUs, a 3 GiB limit and Xvfb. Confirmed install, upgrade, file integrity, second launch, recovery after termination, removal with personal data retained, and reinstall.
+- The installed package passed 28 Python tests with one Windows-only skip. Idle proportional memory measured about 466 MiB across the desktop app and WebEngine processes in one sample.
+- The unsigned ZIP includes an RPM, checksum, [tester guide](packaging/fedora/TESTING.md) and read-only diagnostics. It has not been sent or published. Confirm actual desktop edition, native graphics, browser handoff and resource usage with the tester.
+
+## Next steps
+
+Implement first-launch setup, native Linux browser discovery and desktop integration. Preserve manual installation and explicit transfer approval. Review hardware feedback before extending packaging to other distributions.
 
 ## Repeatable checks
 

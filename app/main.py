@@ -45,6 +45,11 @@ def main() -> int:
     app.setQuitOnLastWindowClosed(False)
     name = "GrabIt-" + hashlib.sha256(str(settings.USER_DATA.resolve()).encode()).hexdigest()[:20]
     client = QLocalSocket()
+    server = QLocalServer()
+    if sys.platform.startswith("linux"):
+        # Linux releases abstract sockets on exit, including crashes and SIGKILL.
+        client.setSocketOptions(QLocalSocket.SocketOption.AbstractNamespaceOption)
+        server.setSocketOptions(QLocalServer.SocketOption.AbstractNamespaceOption)
     client.connectToServer(name)
     if client.waitForConnected(500):
         if "--service" not in sys.argv:
@@ -52,7 +57,6 @@ def main() -> int:
             client.waitForBytesWritten(500)
         client.disconnectFromServer()
         return 0
-    server = QLocalServer()
     if not server.listen(name):
         return 1
 
