@@ -81,25 +81,64 @@ header {
   border-bottom: 1px solid var(--line);
   font-weight: 500;
 }
-header button {
+header .controls {
   position: absolute;
-  top: 16px;
-  left: 18px;
-  background: #ff6159;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
+  top: 0;
+  display: flex;
+  height: 43px;
+  align-items: center;
+}
+.controls[data-side="right"] { right: 0; }
+.controls[data-side="left"] { left: 0; }
+.controls button {
+  position: relative;
+  background: transparent;
+  color: var(--text);
+  height: 100%;
+  width: 46px;
   padding: 0;
-  border: 0;
+  border: none;
+  border-radius: 0;
+  transition: background-color 120ms, color 120ms;
 }
-header button:nth-child(2) {
-  left: 38px;
-  background: #ffc331;
+.controls svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.1;
 }
-header button:nth-child(3) {
-  left: 58px;
-  background: #28ca42;
+.controls:not(.maximized) .restore, .controls.maximized .maximize { display: none; }
+.controls button:hover { background: var(--tint); box-shadow: none; filter: none; }
+.controls [data-value="close"]:hover { background: #d92c42; color: white; }
+.controls[data-style="mac"] { padding-inline: 12px; }
+.controls[data-style="mac"] button {
+  background: transparent;
+  width: 21px;
+  height: 26px;
+  color: #321d16;
+  border-radius: 6px;
 }
+.controls[data-style="mac"] button::before {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffbd2e;
+  box-shadow: inset 0 0 0 1px #0001;
+}
+.controls[data-style="mac"] [data-value="close"] { order: -1; }
+.controls[data-style="mac"] [data-value="close"]::before { background: #ff605c; }
+.controls[data-style="mac"] [data-value="maximize"]::before { background: #28c840; }
+.controls[data-style="mac"] svg {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  stroke-width: 1.7;
+  opacity: 0;
+}
+.controls[data-style="mac"]:is(:hover, :focus-within) svg { opacity: 1; }
 aside {
   border-right: 1px solid var(--line);
   display: flex;
@@ -1067,23 +1106,8 @@ dialog::backdrop {
 dialog:focus {
   outline: none;
 }
-#settings {
-  position: fixed;
-  inset: 44px 0 28px 204px;
-  margin: 0;
-  width: calc(100vw - 204px);
-  height: calc(100vh - 72px);
-  max-width: none;
-  max-height: none;
-  background: var(--bg);
-  border: 0;
-  box-shadow: none;
-  border-radius: 0;
-  padding-bottom: 0;
-}
-#settings::backdrop {
-  background: none;
-}
+main[hidden] { display: none; }
+#settings { padding-bottom: 20px; }
 .settingsBody {
   display: grid;
   grid-template-columns: 188px 1fr;
@@ -1223,6 +1247,10 @@ section hr {
 }
 section p + .setting {
   margin-top: 6px;
+}
+.settingsBody h3 + .setting:has(input),
+.setting + .setting:has(input) {
+  margin-top: 18px;
 }
 .setting:has(input) {
   min-height: 22px;

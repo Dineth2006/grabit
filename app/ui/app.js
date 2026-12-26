@@ -160,6 +160,11 @@ function update(data) {
   }
   state = JSON.parse(data);
   prefs = state.prefs;
+  const controls = $(".controls");
+  controls.dataset.style = prefs.control_style;
+  controls.dataset.side = prefs.control_side;
+  controls.classList.toggle("maximized", state.maximized);
+  controls.querySelector('[data-value="maximize"]').title = state.maximized ? "Restore" : "Maximize";
   document.documentElement.classList.toggle(
     "dark",
     prefs.theme === "dark" || (prefs.theme === "system" && state.dark),
@@ -175,9 +180,9 @@ function update(data) {
   paused = jobs.filter((d) => d.state === "paused");
   speed = running.reduce((s, d) => s + d.speed, 0);
   shell();
-  if (!main.childElementCount) render();
+  if (page !== "settings" && !main.childElementCount) render();
   else refresh();
-  if (settings.open && (settings.dataset.prefs !== JSON.stringify(prefs) ||
+  if (page === "settings" && (settings.dataset.prefs !== JSON.stringify(prefs) ||
       (section === "Browser integration" && settings.dataset.browsers !== JSON.stringify(state.browsers))))
     showSettings();
 }
@@ -189,11 +194,7 @@ function shell() {
     state.files.length,
   ];
   const [used, total] = state.storage;
-  const current = settings.open
-    ? "settings"
-    : page === "transfer"
-      ? "downloads"
-      : page;
+  const current = page === "transfer" ? "downloads" : page;
   $("aside").innerHTML =
     `<div class="logo"><i>${icon("downloads")}</i>GrabIt</div><h5>DOWNLOAD MANAGER</h5>
  ${Object.entries(nav)
@@ -211,7 +212,7 @@ function shell() {
  ${btn("settings", icon("settings") + "Settings", "bottom " + (current === "settings" ? "active" : ""))}
  ${btn("help", icon("help") + "Help & shortcuts", "bottom")}`;
   $("footer").innerHTML =
-    `<span><span class="green">●</span>  Connected</span>${prefs.threads} threads per file  ·  ${prefs.limit ? prefs.limit + " MB/s" : "No speed limit"}<b>↓  ${rate(speed)}</b><small>GrabIt ${state.version}</small>`;
+    `<span><span class="green">●</span>  Connected</span>Up to ${prefs.threads} threads per file  ·  ${prefs.limit ? prefs.limit + " MB/s" : "No speed limit"}<b>↓  ${rate(speed)}</b><small>GrabIt ${state.version}</small>`;
 }
 function navigate(key, id = "") {
   page = key;
@@ -236,6 +237,14 @@ const newButton = btn(
 const empty = (text) =>
   `<div class="empty">${text}${query || tab ? "" : newButton}</div>`;
 function render() {
+  main.hidden = page === "settings";
+  settings.hidden = !main.hidden;
+  if (main.hidden) {
+    main.replaceChildren();
+    settings.scrollTop = 0;
+    return showSettings();
+  }
+  settings.replaceChildren();
   main.scrollTop = 0;
   if (page === "downloads" || page === "scheduled") {
     const plan = page === "scheduled";
@@ -255,6 +264,7 @@ function render() {
   refresh();
 }
 function refresh() {
+  if (page === "settings") return;
   if (page === "transfer") details();
   else if (page === "completed" || page === "files") refreshLibrary();
   else refreshJobs();
@@ -291,10 +301,10 @@ function refreshJobs() {
         Math.max(0, slots - count) + " slots available",
       ) +
       metric(
-        "Connections",
+        "File connections",
         running.reduce((a, d) => a + liveThreads(d), 0),
         "/ " + state.max_connections,
-        prefs.threads + " threads per download",
+        "Up to " + prefs.threads + " per file",
       );
     const pause = $('[data-action="pauseAll"]');
     const canPause = all.some(
@@ -338,7 +348,15 @@ const matches = (d) =>
     .includes(query.toLowerCase());
 const isMedia = (d) => d.kind === "media";
 const liveThreads = (d) =>
-  d.state !== "running" ? 0 : isMedia(d) ? 1 : d.connections;
+  d.state === "running" && !isMedia(d) ? d.connections : 0;
+function activity(d) {
+  if (isMedia(d))
+    return d.fragments ? d.fragments.join(" / ") + " fragments" : "Media stream";
+  if (d.state !== "running")
+    return d.peak_connections ? "Peak: " + d.peak_connections + (d.peak_connections === 1 ? " connection" : " connections") : "No active connections";
+  if (!d.bounds.length) return "Connecting";
+  return liveThreads(d) + " / " + d.bounds.length + " connections";
+}
 function actionFor(d) {
   if (["error", "cancelled"].includes(d.state))
     return ["resume", "retry", "Retry"];
@@ -365,7 +383,7 @@ function job(d, plan) {
   return `<div class="job ${selected === d.id ? "selected" : ""}" data-id="${d.id}" tabindex="0">
  <div class="info ${color}">${fileIcon(d.filename)}<div>
  <div class="ellipsis name" title="${esc(d.filename)}">${esc(d.filename)}</div>
- <p class="ellipsis">${esc(host(d.url))}  ·  ${fmt(d.done)} of ${d.total_size ? fmt(d.total_size) : "unknown size"}</p>
+ <p class="ellipsis">${d.state === "running" ? activity(d) + " &middot; " : ""}${esc(host(d.url))}  ·  ${fmt(d.done)} of ${d.total_size ? fmt(d.total_size) : "unknown size"}</p>
  <div class="flex progress">${bar(pct(d))}<span>${pct(d)}%</span></div></div></div>
  <div>${plan ? date(d.start_at) : d.speed ? rate(d.speed) : "—"}</div><div class="sub">${plan ? "" : eta(d)}</div>
  <span class="badge ${color}" title="${esc(d.error)}">${label}</span>
@@ -443,6 +461,7 @@ function refreshLibrary() {
  <h3 class="ellipsis" title="${esc(file.filename)}">${esc(file.filename)}</h3><p>${esc(ext)} ${category(file.filename) === "Documents" ? "document" : "file"}</p>
  ${pairs([
    ["File size", fmt(file.total_size)],
+   ...(!local && file.peak_connections ? [["Peak connections", file.peak_connections]] : []),
    [local ? "Modified" : "Downloaded", date(file.finished_at)],
    ["Saved in", esc(file.dest_dir.split(/[\\/]/).pop())],
    ...(local
@@ -498,7 +517,7 @@ function details() {
       d.limit ? rate(d.limit) + " limit" : "No speed limit",
     ],
     ["Time remaining", eta(d), resumable],
-    ["Progress", pct(d) + "%", liveThreads(d) + " threads downloading"],
+    ["Progress", pct(d) + "%", activity(d)],
   ];
   main.innerHTML = `<div class="flex crumbs">${btn("nav", icon("back", 16) + "All downloads", "plain", "downloads")}　<span class="micro">/</span>　<b>Transfer details</b></div>
  <div class="transfer flex">${fileIcon(d.filename, 22)}<div class="ellipsis"><h2 class="ellipsis">${esc(d.filename)}</h2><p>${esc(host(d.url))}  ·  Added ${date(d.created)}</p></div>
@@ -517,10 +536,13 @@ function details() {
          : "—",
    ],
    ["Resume support", d.ranges ? '<span class="green">Available</span>' : "—"],
-   ["Max. threads", d.threads + " connections"],
+   [isMedia(d) ? "Fragment limit" : "Thread limit", isMedia(d) && d.limit ? "1 (speed limited)" : d.threads],
  ])}</div></div>
  <div class="between"><h3>${isMedia(d) ? "Media download" : "Thread activity"}</h3><small ${isMedia(d) ? "hidden" : ""}><span class="accent">●  Downloading</span>　　　　　　　　 <span class="green">●  Complete</span>　　 </small></div>
- <p>${isMedia(d) ? "" : d.bounds.length + " segments · "}${esc(d.error || (d.state === "running" && d.bounds.length > 1 ? "Downloading in parallel" : d.state))}</p>
+ <p>${isMedia(d) ? "" : d.bounds.length + " segments · "}${esc(d.error || (isMedia(d) ? activity(d) : d.state !== "running" ? d.state :
+   !d.bounds.length ? "Checking server" : !d.ranges ? "Server did not confirm byte ranges" :
+   d.bounds.length < d.threads ? "Fewer segments for this file size" :
+   d.connections > 1 ? "Downloading in parallel" : "Downloading"))}</p>
  <div class="threads">${d.bounds
    .map(([a, b], i) => {
      const n = b > a ? Math.floor((100 * (d.seg_pos[i] - a)) / (b - a)) : 0;
@@ -564,7 +586,6 @@ function showSettings() {
     "Connection",
     "Scheduler",
     "Notifications",
-    "Advanced",
     "About GrabIt",
   ];
   const row = (name, note, control) =>
@@ -588,8 +609,8 @@ function showSettings() {
    .join("")}</div>`;
   const location = `<h3>Download location</h3><p>New files are saved here by default.</p>
  <div class="location flex"><div class="field">${icon("files")}<span class="ellipsis">${esc(prefs.dest)}</span></div>${btn("browse", "Change…", "", "settings")}</div>`;
-  const performance = `<h3>Performance</h3><p>Parallel connections split files into smaller, faster downloads.</p>
- ${row("Threads per download", "More threads can improve speed on large files.", pref("threads", threads))}
+  const performance = `<h3>Performance</h3><p>Large files can use multiple connections when the server supports byte ranges.</p>
+ ${row("Threads per download", "Maximum per file. Small files and some streams use fewer.", pref("threads", threads))}
  ${row(
    "Simultaneous downloads",
    "Limit how many files download at once.",
@@ -605,7 +626,16 @@ function showSettings() {
     toggle("resume"),
   );
   const contents = {
-    General: [appearance, location, performance, resume],
+    General: [
+      appearance,
+      `<h3>Window controls</h3>
+       ${row("Button style", "Choose how the title bar buttons look.", pref("control_style", [["windows", "Windows"], ["mac", "macOS"]]))}
+       ${row("Position", "Place the buttons on either side of the title bar.", pref("control_side", [["left", "Left"], ["right", "Right"]]))}`,
+      `<h3>Startup and closing</h3>
+       ${row("Start with Windows", "Run GrabIt in the background when you sign in.", toggle("autostart"))}
+       ${state.tray ? row("Close to system tray", "Keep downloads running when you close the window. Choose Quit GrabIt in the tray to exit.", toggle("start_minimized")) : ""}`,
+      location, performance, resume,
+    ],
     Downloads: [
       location,
       resume,
@@ -640,19 +670,6 @@ function showSettings() {
         toggle("notifications"),
       ),
     ],
-    Advanced: [
-      "<h3>Advanced</h3>",
-      row(
-        "Start with Windows",
-        "Run GrabIt in the background at login.",
-        toggle("autostart"),
-      ),
-      row(
-        "Start minimized to tray",
-        "Keep GrabIt running when you close the window.",
-        toggle("start_minimized"),
-      ),
-    ],
     "About GrabIt": [
       `<h3>GrabIt ${state.version}</h3><p>Desktop download manager</p>`,
       row(
@@ -671,15 +688,10 @@ function showSettings() {
     title(
       "Settings",
       "GrabIt but your way!",
-      btn("dismiss", icon("close"), "plain", "", "Close settings"),
     ) +
     `<div class="settingsBody"><nav>${sections.map((t) => btn("section", t, t === section ? "active" : "", t)).join("")}</nav>
  <section>${contents[section].join("<hr>")}<div class="between saved"><span class="flex"><span class="green">${icon("completed", 15)}</span> All changes saved</span>${btn("reset", "Restore defaults", "plain")}</div></section></div>`;
-  if (!settings.open) {
-    settings.showModal();
-    settings.focus();
-  }
-  shell();
+
 }
 const delays = [
   [0, "Next available slot"],
@@ -810,7 +822,7 @@ function more(button, id) {
 function toast(text) {
   const box = $("#toast") || document.createElement("div");
   box.id = "toast";
-  (popup.open ? popup : settings.open ? settings : document.body).append(box);
+  (popup.open ? popup : document.body).append(box);
   box.hidden = false;
   box.textContent = text;
   clearTimeout(toastTimer);
@@ -879,9 +891,10 @@ document.addEventListener("click", (event) => {
       break;
     case "settings":
       section = "General";
-      showSettings();
+      navigate("settings");
       break;
     case "section":
+      settings.scrollTop = 0;
       section = v;
       showSettings();
       if (v === "Browser integration") send("browserScan", "silent");
@@ -936,7 +949,7 @@ document.addEventListener("change", (e) => {
   if (k)
     send("settings", {
       [k]:
-        t.type === "checkbox" ? t.checked : k === "finish" ? t.value : +t.value,
+        t.type === "checkbox" ? t.checked : ["finish", "control_style", "control_side"].includes(k) ? t.value : +t.value,
     });
   if (t.id === "sort") {
     sort = t.value;
@@ -945,7 +958,7 @@ document.addEventListener("change", (e) => {
   if (t.id === "delay") $("#custom").hidden = t.value !== "-1";
 });
 document.addEventListener("keydown", (e) => {
-  if (popup.open || settings.open) {
+  if (popup.open) {
     if (
       e.key === "Enter" &&
       e.target.id === "url" &&
@@ -966,10 +979,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.dataset.id) e.target.click();
   if (e.key === "Escape") {
     if (!menu.hidden) menu.hidden = true;
-    else if (page === "transfer") navigate("downloads");
+    else if (page === "settings" || page === "transfer") navigate("downloads");
   }
 });
-settings.onclose = () => shell();
 popup.onclose = () => {
   // A close event may be delivered after another dialog has opened.
   if (popup.open) return;

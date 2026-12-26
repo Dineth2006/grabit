@@ -44,6 +44,8 @@ class MediaTests(unittest.TestCase):
 
         def extract(ydl, url, download):
             # Stop at the network boundary, after actually launching Node.
+            self.assertEqual(ydl.params["concurrent_fragment_downloads"], 8)
+            ydl.params["progress_hooks"][0]({"status": "downloading", "fragment_count": 20, "fragment_index": 3})
             runtime = ydl._js_runtimes["node"].info
             self.assertTrue(runtime.supported)
             self.assertTrue(Path(runtime.path).is_absolute())
@@ -60,8 +62,10 @@ class MediaTests(unittest.TestCase):
                 patch.object(yt_dlp.YoutubeDL, "extract_info", extract):
             job = Download("media", "https://www.youtube.com/watch?v=test",
                            "video", folder, kind="media")
+            job.meta["seg_count"] = 8
             MediaManager(folder)._run(job, "best")
             self.assertEqual(job.state, State.FINISHED, job.error)
+            self.assertEqual(job.to_dict()["fragments"], [3, 20])
             self.assertEqual(job.path.read_bytes(), b"test")
             self.assertEqual(os.environ["PATH"], search_path)
 

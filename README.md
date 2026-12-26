@@ -86,8 +86,9 @@ GrabIt must be running when a scheduled download starts. If the PC is off or Gra
 
 ### Background operation and shortcuts
 
-- **Settings → Advanced → Start with Windows** starts GrabIt in the background at sign-in. Launching GrabIt again opens the window for that profile.
-- **Start minimized to tray** keeps GrabIt running when you close its window. Use **Quit GrabIt** from the tray to exit.
+- **Settings → General → Start with Windows** starts GrabIt in the background at sign-in. Launching GrabIt again opens the window for that profile.
+- **Settings → General → Window controls** lets you choose Windows buttons or macOS traffic lights on either side. Switch directly from Settings to any sidebar view.
+- **Close to system tray** keeps GrabIt running when you close its window. Opening GrabIt manually always shows the window. Use **Quit GrabIt** from the tray to exit.
 - **Settings → Notifications** controls completion alerts.
 
 | Shortcut   | Action                                             |
@@ -102,7 +103,7 @@ GrabIt selects a download engine using the link’s host. Both engines share the
 
 ### Direct files
 
-For a file with a known size and server support for HTTP byte ranges, GrabIt splits the file into segments and writes each segment to its position in a temporary `.part` file. The engine uses fewer threads for small files and caps concurrent HTTP segment requests at 64 across the queue. Servers without range support use a single stream.
+For a file with a known size and server support for HTTP byte ranges, GrabIt splits the file into segments and writes each segment to its position in a temporary `.part` file. The engine uses fewer threads for small files and caps concurrent HTTP segment requests at 64 across the queue. If the server omits range support from its headers, GrabIt probes a one-byte range. Servers without range support use a single stream. The download list shows active connections and the number of segments. Completed files show peak connections. The dashboard counts direct file transfers separately from media. Supported fragmented media downloads can fetch multiple fragments at once and show fragment progress. Speed-limited media uses one worker.
 
 GrabIt saves segment positions so it can reuse partial data after a pause or restart. It checks the server’s reported length and a strong ETag or Last-Modified value before resuming. If it cannot establish that the file is unchanged, it starts over. Enable **Resume interrupted downloads on launch** in General settings to restart interrupted jobs automatically.
 

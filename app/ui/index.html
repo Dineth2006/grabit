@@ -13,23 +13,23 @@
   </head>
   <body>
     <header>
-      <button data-action="window" data-value="close" title="Close"></button>
-      <button
-        data-action="window"
-        data-value="minimize"
-        title="Minimize"
-      ></button>
-      <button
-        data-action="window"
-        data-value="maximize"
-        title="Maximize or restore"
-      ></button>
+      <div class="controls" data-style="windows" data-side="right">
+        <button data-action="window" data-value="minimize" title="Minimize">
+          <svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg>
+        </button>
+        <button data-action="window" data-value="maximize" title="Maximize">
+          <svg viewBox="0 0 12 12"><path class="maximize" d="M1.5 1.5h9v9h-9z"/><path class="restore" d="M1.5 3.5h7v7h-7z M3.5 3.5v-2h7v7h-2"/></svg>
+        </button>
+        <button data-action="window" data-value="close" title="Close">
+          <svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9m0-9-9 9"/></svg>
+        </button>
+      </div>
       GrabIt
     </header>
     <aside></aside>
     <main></main>
+    <div id="settings" hidden></div>
     <footer></footer>
-    <dialog id="settings"></dialog>
     <dialog id="popup"></dialog>
     <div id="menu" hidden></div>
     <div id="toast" hidden></div>

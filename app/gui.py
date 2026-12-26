@@ -147,7 +147,8 @@ class Bridge(QObject):
                 except OSError:
                     row["matches"] = False
             rows.append(row)
-        state = json.dumps(dict(jobs=rows, files=list(self.files.values()), prefs=self.prefs, max_connections=MAX_CONNECTIONS,
+        state = json.dumps(dict(jobs=rows, files=list(self.files.values()), prefs=self.prefs,
+                                maximized=self.win.isMaximized(), tray=self.win.tray is not None, max_connections=MAX_CONNECTIONS,
                                 storage=storage, dark=dark, version=__version__, speeds=self.speeds,
                                 browsers=self.browsers.snapshot(self.detected),
                                 extensionFolder=str(browsers.extension_dir())))
@@ -327,7 +328,10 @@ class GrabItWindow(QMainWindow):
                         edges |= edge
                 if edges and not self.isMaximized():
                     return self.windowHandle().startSystemResize(edges)
-                if y < 44 and x > 76:
+                prefs = self.bridge.prefs
+                distance = x if prefs["control_side"] == "left" else self.width() - x
+                controls = 86 if prefs["control_style"] == "mac" else 138
+                if 0 <= y < 44 and distance > controls:
                     if event.type() == QEvent.MouseButtonDblClick:
                         self.bridge.handle("window", "maximize")
                         return True

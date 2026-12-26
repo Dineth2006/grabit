@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 import yt_dlp
 from yt_dlp.utils import DownloadCancelled
 
-from .engine import Download, State, unique_path
+from .engine import Download, State, unique_path, MAX_SEGMENTS
 
 HEIGHTS = {
     "best": None,
@@ -144,6 +144,8 @@ class MediaManager:
                 if total:
                     dl.total_size = int(total)
                 dl.done = int(d.get("downloaded_bytes") or 0)
+                if d.get("fragment_count"):
+                    dl.meta["fragments"] = [d.get("fragment_index", 0), d["fragment_count"]]
                 sp = d.get("speed")
                 if sp:
                     dl.speed = float(sp)
@@ -170,6 +172,9 @@ class MediaManager:
             "noprogress": True,
             "retries": 3,
             "fragment_retries": 5,
+            # yt-dlp applies rate limits per worker. Respect capped transfers.
+            "concurrent_fragment_downloads": (1 if dl.meta.get("speed_limit") else
+                                              max(1, min(MAX_SEGMENTS, dl.meta.get("seg_count", 1)))),
             "progress_hooks": [hook],
             "windowsfilenames": True,
         }

@@ -17,7 +17,7 @@ from urllib.parse import urlparse, unquote
 import requests
 
 CHUNK = 64 * 1024
-MIN_SEGMENT = 1 * 1024 * 1024  # only segment if file >= 1 MB
+MIN_SEGMENT = 256 * 1024  # amortize each range request over at least four chunks
 MAX_SEGMENTS = 16
 MAX_CONNECTIONS = 64
 
@@ -101,6 +101,8 @@ class Download:
             "error": self.error,
             "segments": self.seg_used,
             "connections": self._connections,
+            "peak_connections": self.meta.get("peak_connections", 0),
+            "fragments": self.meta.get("fragments"),
             "progress": round(self.progress, 4),
             "speed_history": list(self.speed_history[-60:]),
             "seg_pos": list(self.seg_pos),
@@ -347,6 +349,20 @@ class DownloadManager:
                 validator = head.headers.get("Last-Modified")
             if ok and not d.meta["_user_name"]:
                 d.filename = safe_name(guess_filename(d.url, head.headers))
+        # Some CDNs omit Accept-Ranges or reject HEAD despite supporting partial GET.
+        if (not ranges and not d._stop.is_set() and (d.meta["seg_count"] > 1 or d.done) and
+                (not total or total >= 2 * MIN_SEGMENT or d.done)):
+            with requests.get(d.url, stream=True,
+                              headers=headers_for(d, {"Range": "bytes=0-0"}), **options) as probe:
+                match = re.fullmatch(r"bytes 0-0/([1-9][0-9]*)", probe.headers.get("Content-Range", ""))
+                if probe.status_code == 206 and match:
+                    ranges = True
+                    total = int(match[1])
+                    validator = probe.headers.get("ETag")
+                    if not validator or validator.startswith("W/"):
+                        validator = probe.headers.get("Last-Modified")
+                    if not d.meta["_user_name"]:
+                        d.filename = safe_name(guess_filename(d.url, probe.headers))
         if d._stop.is_set():
             return
         with d._lock:
@@ -401,6 +417,7 @@ class DownloadManager:
                 return
             with d._lock:
                 d._connections += 1
+                d.meta["peak_connections"] = max(d._connections, d.meta.get("peak_connections", 0))
             try:
                 self._read_segment(d, i, output, sample, failed, options)
             finally:
