@@ -1,4 +1,4 @@
-# GrabIt for Fedora 45 Â· 1.4.0 preview · build 3
+# GrabIt for Fedora 45 · 1.4.0 preview · build 4
 
 This unsigned test package is for an Intel or AMD x86-64 computer running standard Fedora 45 Workstation or KDE. It has not been tested on a physical desktop yet. If you use Silverblue, Kinoite, another atomic edition, ARM or an older Fedora release, stop here and tell the developer which edition you have.
 
@@ -30,16 +30,24 @@ Search for GrabIt in the applications menu, or run `grabit` from your normal acc
 
 Choose a theme, folder and transfer limits in the setup guide. Browser choices are optional. Finish setup to save preferences and open the selected guides. Skip setup discards unsaved choices. Reopen it in Settings → Advanced. When upgrading from the earlier preview, existing preferences should be prefilled.
 
+## Test a download without a website
+
+From the extracted folder run `python3.14 sample.py` as your normal user. Leave the terminal open. It generates one 12 MiB text file in memory and serves it only on this computer. It never reads your files or starts a download.
+
+1. Copy the printed loopback URL into New download in GrabIt. Choose an empty test folder and start. Pause after a few seconds, check the progress stops, then resume.
+2. Open a terminal in the download folder. Run `sha256sum grabit-sample.txt` and compare the result with the sample terminal. Repeat the download and check the first copy stays intact.
+3. For the optional extension checks below, paste that same URL into a normal browser window once per choice. Cancel should leave no completed file. Use browser should leave the GrabIt queue unchanged. Download with GrabIt should create just one job after approval.
+4. Keep the terminal open until you finish any scheduled tests. Press Ctrl+C to stop the sample server. Its URL expires when you stop it.
+
 ## Try these checks
 
 - Launch GrabIt, close it, then launch again. Open it twice and check that one window stays active.
-- Check text and icons in both themes. Resize, drag, maximize and restore the window. Note the display scaling if anything looks wrong.
-- Select an empty download folder, then download a harmless public test file you have permission to use. Pause and resume a larger file. Confirm the saved size, open the folder and download the same file again to check the first copy remains intact.
+- Check text and icons in both themes. Resize, drag, maximize and restore the window. Check that setup and New download buttons remain reachable at your usual scaling. Include the resolution and scaling in your report.
 - Schedule a transfer, quit and relaunch. Check that the schedule survives. Cancel it if you no longer need it.
 - Try enabling Start at login, sign out and back in, then launch GrabIt. Confirm the window opens without a second instance. Disable Start at login after testing. Check completion notifications if supported by your desktop. Disable startup before uninstalling to remove the per-user login entry.
 - Check Settings → Browser integration → Rescan for native Chrome, Chromium, Edge, Brave, Opera or Vivaldi. Flatpak and Snap editions may need manual setup and a browser-accessible copy of the extension. Firefox is not supported.
 - Optionally try a public media link you may download. Note any missing audio, conversion errors or playback issues.
-- Optional Chromium extension test: open Settings â†’ Browser integration â†’ Open folder. In a separate test browser profile, enable Developer mode and load the unpacked folder /opt/grabit/extension. Check that old downloads stay untouched. Confirm a new eligible download only enters the GrabIt queue when you select Download with GrabIt. Test Use browser and Cancel. Disable the extension immediately and report any unexpected transfer.
+- Optional Chromium extension test: open Settings → Browser integration → Open folder. In a separate test browser profile, enable Developer mode and load the unpacked folder /opt/grabit/extension. Check that old downloads stay untouched. Confirm a new eligible download only enters the GrabIt queue when you select Download with GrabIt. Test Use browser and Cancel. Disable the extension immediately and report any unexpected transfer.
 - Note slow startup, high CPU or memory usage, freezes, or a blank window. The tray depends on your desktop. In-app updates are still pending.
 
 ## Feedback

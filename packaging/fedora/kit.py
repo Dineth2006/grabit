@@ -14,7 +14,7 @@ if checksum.read_text().strip() != f"{digest}  {rpm.name}":
 
 kit = rpm.parent.parent / f"{rpm.stem}-tester.zip"
 with ZipFile(kit, "w") as archive:
-    for item in [rpm, checksum, source / "TESTING.md", source / "diagnostics.sh"]:
+    for item in [rpm, checksum, source / "TESTING.md", source / "diagnostics.sh", source / "sample.py"]:
         archive.write(item, item.name)
 with ZipFile(kit) as archive:
     if archive.testzip():

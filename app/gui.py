@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from PySide6.QtCore import (QBuffer, QEvent, QIODevice, QObject, Qt, QTimer,
-                            QUrl, Signal, Slot, QSize)
+                            QUrl, Signal, Slot, QSize, QRect)
 from PySide6.QtGui import QDesktopServices, QIcon, QImageReader
 from PySide6.QtPdf import QPdfDocument
 from PySide6.QtWebChannel import QWebChannel
@@ -311,9 +311,12 @@ class GrabItWindow(QMainWindow):
         self.setWindowIcon(QIcon(str(ROOT.parent / "assets" / icon)))
         self.setWindowFlag(Qt.FramelessWindowHint)
         self.resize(1240, 860)
-        self.setMinimumSize(950, 620)
-        screen = self.screen().availableGeometry()
-        self.resize(min(self.width(), screen.width()), min(self.height(), screen.height()))
+        if platforms.WINDOWS:
+            self.setMinimumSize(950, 620)
+            self.resize(self.size().boundedTo(self.screen().availableSize()))
+        else:
+            self._fit_screen(self.screen().availableGeometry())
+            self.screen().availableGeometryChanged.connect(self._fit_screen)
         self.view = QWebEngineView()
         self.view.setPage(LocalPage(self.view))
         self.view.setAcceptDrops(False)
@@ -340,12 +343,29 @@ class GrabItWindow(QMainWindow):
                                         if reason == QSystemTrayIcon.Trigger else None)
             self.tray.show()
 
+    @Slot(QRect)
+    def _fit_screen(self, geometry):
+        # Qt gives logical pixels after scaling and desktop panel reservations.
+        if geometry.isEmpty() or self.screen().availableGeometry() != geometry:
+            return
+        self.setMinimumSize(min(950, geometry.width()), min(620, geometry.height()))
+        if not self.isMaximized():
+            self.resize(self.size().boundedTo(geometry.size()))
+
+    def _screen_changed(self, screen):
+        if screen:
+            self._fit_screen(screen.availableGeometry())
+            screen.availableGeometryChanged.connect(self._fit_screen, Qt.UniqueConnection)
+
     def showEvent(self, event):
         super().showEvent(event)
         # A global Python event filter can crash when Qt wraps private WebEngine
         # objects on Linux. The top-level QWindow receives pointer events first.
         if not platforms.WINDOWS and self.windowHandle():
             self.windowHandle().installEventFilter(self)
+            if not getattr(self, "_watching_screens", False):
+                self.windowHandle().screenChanged.connect(self._screen_changed)
+                self._watching_screens = True
 
     def restore(self):
         self.showNormal()

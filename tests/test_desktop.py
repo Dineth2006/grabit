@@ -54,11 +54,18 @@ class Desktop(unittest.TestCase):
             media = MediaManager(root)
             media.set_manager(mgr)
             self.window = GrabItWindow(mgr, media, None)
-            self.window.resize(1240, 860)
+            if sys.platform.startswith("linux"):
+                area = self.window.screen().availableGeometry()
+                self.assertLessEqual(self.window.width(), area.width())
+                self.assertLessEqual(self.window.height(), area.height())
+            else:
+                self.window.resize(1240, 860)
             self.window.show()
             self.wait(lambda: self.js('!!document.querySelector("main .metrics")'))
             if sys.platform.startswith("linux"):
                 self.wait(lambda: self.js('wizard.open'))
+                self.assertTrue(self.js('wizard.getBoundingClientRect().bottom <= innerHeight'))
+                self.assertTrue(self.js('wizard.scrollWidth <= wizard.clientWidth'))
                 self.js('$("#wizard [data-value=dark]").click()')
                 self.assertTrue(self.js('document.documentElement.classList.contains("dark")'))
                 self.js('$("[data-action=nextStep]").click()')

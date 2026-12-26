@@ -1564,3 +1564,39 @@ textarea + * {
 #wizard input { flex-shrink: 0; }
 #wizard .actions button:first-child { margin-right: auto; min-width: 0; }
 #wizard .actions { padding-top: 20px; }
+
+@media (max-width: 949px) {
+  body { grid-template-columns: 170px minmax(0, 1fr); }
+  #settings { left: 170px; width: calc(100vw - 170px); }
+  aside { padding-inline: 7px; }
+  aside .primary { width: calc(100% - 16px); }
+  aside button { padding-inline: 8px; }
+  aside button span { margin-right: 0; }
+  .storage small { font-size: 9px; }
+  main, #settings { padding-inline: 14px; }
+  .settingsBody { gap: 12px; }
+  .library, .graphs { grid-template-columns: minmax(0, 1fr) 275px; gap: 12px; }
+  .categories button, .categories button:first-child { padding-inline: 7px; }
+  main .tabs { max-width: 60%; }
+  main .tabs + .search { max-width: 38%; }
+}
+@media (max-height: 620px) {
+  aside { padding-block: 12px 8px; }
+  aside h5 { margin-block: 11px 8px; }
+  aside hr { margin-block: 6px 10px; }
+  aside button, aside button.bottom { height: 32px; margin-bottom: 2px; }
+  aside small { margin-block: 5px; }
+  .storage { margin-bottom: 9px; padding-top: 8px; }
+  .storage .bar { margin-block: 6px; }
+  main, #settings { padding-top: 14px; }
+  #popup, #wizard { padding-block: 14px; overflow-y: auto; }
+  #popup .tabs { margin-block: 10px; max-width: none; }
+  #popup .detected { margin-block: 6px 10px; height: 52px; }
+  #popup .location { margin-block: 6px 12px; }
+  #popup .note { height: 42px; }
+  #popup .close { top: 9px; }
+  #popup .actions, #wizard .actions { padding-top: 10px; }
+  .setupSteps { margin-bottom: 14px; }
+  .setupBody { margin-block: 12px; min-height: 0; }
+  #wizard .setting { min-height: 48px; }
+}

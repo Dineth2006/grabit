@@ -5,7 +5,7 @@
 %global _binary_payload w6.zstdio
 Name: grabit
 Version: 1.4.0~alpha1
-Release: 3%{?dist}
+Release: 4%{?dist}
 Summary: GrabIt desktop download manager (Linux preview)
 License: LicenseRef-GrabIt
 URL: https://github.com/Dineth2006/grabit
