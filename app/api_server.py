@@ -22,8 +22,7 @@ from . import settings
 
 BASE_PORT = 8787
 PORT_SPAN = 10
-USER_DATA = Path(os.environ.get("GRABIT_DATA",
-                                Path.home() / "AppData" / "Roaming" / "GrabIt"))
+USER_DATA = settings.USER_DATA
 
 # ---- security: only the browser extension (or local non-browser clients) ----
 # The server binds 127.0.0.1 (LAN devices can never reach it), but ANY
@@ -104,7 +103,7 @@ class ApiServer:
                 continue
         if self.port is None:
             raise RuntimeError(f"no free port in {BASE_PORT}..{BASE_PORT+PORT_SPAN-1}")
-        USER_DATA.mkdir(parents=True, exist_ok=True)
+        USER_DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
         (USER_DATA / "api_port.txt").write_text(str(self.port))
         self._thread = threading.Thread(target=self._httpd.serve_forever,
                                         daemon=True, name="grabit-api")

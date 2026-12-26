@@ -1,8 +1,9 @@
-"""Windows browser discovery and short-lived extension connections."""
+"""Desktop browser discovery and short-lived extension connections."""
 from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -21,6 +22,17 @@ BROWSERS = {
     "gx": ("Opera GX", "opera://extensions", r"Opera GX\launcher.exe"),
     "vivaldi": ("Vivaldi", "vivaldi://extensions", r"Vivaldi\Application\vivaldi.exe"),
 }
+LINUX_COMMANDS = {
+    "chrome": ("google-chrome-stable", "google-chrome"),
+    "edge": ("microsoft-edge-stable", "microsoft-edge"),
+    "brave": ("brave-browser", "brave-browser-stable", "brave"),
+    "opera": ("opera", "opera-stable"),
+    "vivaldi": ("vivaldi-stable", "vivaldi"),
+    "chromium": ("chromium", "chromium-browser"),
+}
+if sys.platform.startswith("linux"):
+    BROWSERS["chromium"] = ("Chromium", "chrome://extensions", "")
+
 # Set these to the approved public extension IDs after first publication.
 STORE_IDS = {"chrome": "", "edge": ""}
 
@@ -35,13 +47,26 @@ def store_url(key):
     return prefix + item
 
 
+# The portable launcher exports the unpacked extension outside its temporary mount.
+portable_extension: Path | None = None
+
+
 def extension_dir():
+    if portable_extension:
+        return portable_extension
     if getattr(sys, "frozen", False):
         return Path(sys.executable).parent / "extension"
     return Path(__file__).resolve().parents[1] / "extension"
 
 
 def candidates(key):
+    if os.name != "nt":
+        # Only launch known native commands, never a .desktop Exec string.
+        for command in LINUX_COMMANDS.get(key, ()):
+            path = shutil.which(command)
+            if path and Path(path).is_absolute():
+                yield Path(path)
+        return
     rel = Path(BROWSERS[key][2])
     paths = [rel]
     if key in ("opera", "gx"):
@@ -51,7 +76,7 @@ def candidates(key):
         if os.environ.get(var):
             for path in paths:
                 yield Path(os.environ[var]) / sub / path
-    if os.name != "nt" or key in ("opera", "gx"):
+    if key in ("opera", "gx"):
         return
     import winreg
     location = r"Software\Microsoft\Windows\CurrentVersion\App Paths" + "\\" + rel.name
@@ -94,7 +119,7 @@ class Connections:
     def report(self, data, origin):
         key, version = data.get("browser"), data.get("version")
         if (not re.fullmatch(r"chrome-extension://[a-p]{32}", origin)
-                or not isinstance(key, str) or key not in (*BROWSERS, "other")
+                or not isinstance(key, str) or key not in (*BROWSERS, "chromium", "other")
                 or not isinstance(version, str) or not re.fullmatch(r"\d{1,5}(?:\.\d{1,5}){2,3}", version)):
             raise ValueError("Invalid browser report")
         now = time.monotonic()

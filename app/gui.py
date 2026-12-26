@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from PySide6.QtCore import (QBuffer, QEvent, QIODevice, QObject, Qt, QTimer,
-                            QUrl, Signal, Slot, QSize)
+                            QUrl, Signal, Slot, QSize, QRect)
 from PySide6.QtGui import QDesktopServices, QIcon, QImageReader
 from PySide6.QtPdf import QPdfDocument
 from PySide6.QtWebChannel import QWebChannel
@@ -21,7 +21,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (QApplication, QFileDialog, QMainWindow, QMenu,
                                QMessageBox, QSystemTrayIcon)
 
-from . import browsers, settings
+from . import browsers, platforms, settings
 from .api_server import looks_like_media, probe_url
 from .engine import State, guess_filename, MAX_CONNECTIONS
 from .version import __version__
@@ -67,9 +67,10 @@ class Bridge(QObject):
         self.win, self.mgr, self.media = win, mgr, media
         self.prefs = settings.load()
         self.prefs.update(dest=str(mgr.dest_dir), autostart=settings.autostart_enabled())
-        self.updater = Updater(self)
+        self.updater = Updater(self) if platforms.WINDOWS else None
         self.browsers = win.api.browsers if win.api else browsers.Connections()
         self.detected = browsers.detect()
+        self.desktop_notifications = not platforms.WINDOWS and bool(platforms.linux.notification_tool())
         self.files = {}
         self.scanning = False
         self.scanned.connect(self.receive_files)
@@ -77,6 +78,14 @@ class Bridge(QObject):
         self.last_scan = self.last_save = self.last_sample = 0
         self.speeds = []
         self.previous = None
+
+    def open_folder(self, folder):
+        directory = Path(folder)
+        if not platforms.WINDOWS and not shutil.which("xdg-open") and platforms.linux.open_wsl_folder(directory):
+            return
+        if QDesktopServices.openUrl(QUrl.fromLocalFile(str(directory))):
+            return
+        self.error.emit(f"Could not open folder: {directory}")
 
     def receive_files(self, root, files):
         self.scanning = False
@@ -114,13 +123,15 @@ class Bridge(QObject):
             if d.state == State.FINISHED and d.id not in self.seen:
                 self.seen.add(d.id)
                 self.last_scan = 0
-                if self.win.tray and self.prefs["notifications"]:
-                    self.win.tray.showMessage("Download complete", d.filename)
+                if self.prefs["notifications"]:
+                    notified = self.desktop_notifications and platforms.linux.notify(d.filename)
+                    if not notified and self.win.tray:
+                        self.win.tray.showMessage("Download complete", d.filename)
                 if not active and not any(j.state == State.PENDING for j in jobs):
                     if self.prefs["finish"] == "Show completed":
                         self.result.emit('{"page":"completed"}')
                     elif self.prefs["finish"] == "Open folder":
-                        QDesktopServices.openUrl(QUrl.fromLocalFile(d.dest_dir))
+                        self.open_folder(d.dest_dir)
         if not self.scanning and now - self.last_scan >= 5:
             self.last_scan = now
             self.scanning = True
@@ -149,6 +160,8 @@ class Bridge(QObject):
             rows.append(row)
         state = json.dumps(dict(jobs=rows, files=list(self.files.values()), prefs=self.prefs, max_connections=MAX_CONNECTIONS,
                                 storage=storage, dark=dark, version=__version__, speeds=self.speeds,
+                                windows=platforms.WINDOWS, tray=self.win.tray is not None,
+                                canNotify=self.desktop_notifications or self.win.tray is not None,
                                 browsers=self.browsers.snapshot(self.detected),
                                 extensionFolder=str(browsers.extension_dir())))
         if state != self.previous:
@@ -169,8 +182,13 @@ class Bridge(QObject):
         dest.mkdir(parents=True, exist_ok=True)
         if prefs["autostart"] != self.prefs["autostart"]:
             if not settings.set_autostart(prefs["autostart"]):
-                raise OSError("Could not change Windows startup settings")
-        settings.save(prefs)
+                raise OSError("Could not change startup settings")
+        try:
+            settings.save(prefs)
+        except OSError:
+            if prefs["autostart"] != self.prefs["autostart"]:
+                settings.set_autostart(self.prefs["autostart"])
+            raise
         self.prefs = prefs
         if self.mgr.dest_dir != dest:
             self.files = {}
@@ -195,7 +213,16 @@ class Bridge(QObject):
         if action == "ready":
             self.previous = None
         elif action in ("checkUpdate", "installUpdate"):
+            if self.updater is None:
+                raise ValueError("In-app updates are unavailable on this platform.")
             self.updater.start(action == "installUpdate")
+        elif action == "finishSetup" and not platforms.WINDOWS:
+            # Only apply the wizard fields after the user confirms the summary.
+            allowed = {"theme", "dest", "slots", "threads", "limit", "browser_prompts",
+                       "autostart", "notifications"}
+            changes = {k: v for k, v in x.items() if k in allowed}
+            self.configure(dict(changes, setup_complete=True))
+            self.result.emit(json.dumps({"setupSaved": True}))
         elif action == "settings":
             self.configure(x)
         elif action == "browserScan":
@@ -208,7 +235,7 @@ class Bridge(QObject):
             folder = browsers.extension_dir()
             if not (folder / "manifest.json").is_file():
                 raise ValueError("Extension files missing. Run GrabIt setup again to restore them.")
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+            self.open_folder(folder)
         elif action == "browserCopy":
             QApplication.clipboard().setText(str(browsers.extension_dir()))
             self.result.emit(json.dumps(dict(browserMessage="Extension folder path copied.")))
@@ -216,7 +243,7 @@ class Bridge(QObject):
             self.browsers.request(x, "manage" if action == "browserManage" else "repair")
             self.result.emit(json.dumps(dict(browserMessage="Request sent. Open the extension popup to check in now.")))
         elif action == "reset":
-            self.configure(settings.defaults())
+            self.configure(dict(settings.defaults(), setup_complete=self.prefs["setup_complete"]))
         elif action == "browse":
             folder = QFileDialog.getExistingDirectory(self.win, "Download folder", str(mgr.dest_dir))
             if folder and x == "settings":
@@ -245,7 +272,7 @@ class Bridge(QObject):
                 if d.state == State.FINISHED:
                     mgr.remove(d.id)
         elif action == "folder":
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(mgr.dest_dir)))
+            self.open_folder(mgr.dest_dir)
         elif action in ("pause", "resume", "cancel", "remove", "start_now"):
             getattr(mgr, action)(x)
         elif action in ("open", "reveal", "preview", "delete"):
@@ -257,7 +284,7 @@ class Bridge(QObject):
                 if os.name == "nt" and path.exists():
                     subprocess.Popen(["explorer.exe", "/select,", str(path)])
                 else:
-                    QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
+                    self.open_folder(path.parent)
             elif not path.is_file():
                 raise OSError("This file is no longer available.")
             elif action == "delete":
@@ -280,12 +307,16 @@ class GrabItWindow(QMainWindow):
         super().__init__()
         self.api = api
         self.setWindowTitle("GrabIt")
-        self.setWindowIcon(QIcon(str(ROOT.parent / "assets/grabit.ico")))
+        icon = "grabit.ico" if platforms.WINDOWS else "grabit.png"
+        self.setWindowIcon(QIcon(str(ROOT.parent / "assets" / icon)))
         self.setWindowFlag(Qt.FramelessWindowHint)
         self.resize(1240, 860)
-        self.setMinimumSize(950, 620)
-        screen = self.screen().availableGeometry()
-        self.resize(min(self.width(), screen.width()), min(self.height(), screen.height()))
+        if platforms.WINDOWS:
+            self.setMinimumSize(950, 620)
+            self.resize(self.size().boundedTo(self.screen().availableSize()))
+        else:
+            self._fit_screen(self.screen().availableGeometry())
+            self.screen().availableGeometryChanged.connect(self._fit_screen)
         self.view = QWebEngineView()
         self.view.setPage(LocalPage(self.view))
         self.view.setAcceptDrops(False)
@@ -299,7 +330,8 @@ class GrabItWindow(QMainWindow):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.bridge.tick)
         self.timer.start(400)
-        QApplication.instance().installEventFilter(self)
+        if platforms.WINDOWS:
+            QApplication.instance().installEventFilter(self)
         self.tray = None
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray = QSystemTrayIcon(self.windowIcon(), self)
@@ -310,6 +342,30 @@ class GrabItWindow(QMainWindow):
             self.tray.activated.connect(lambda reason: self.restore()
                                         if reason == QSystemTrayIcon.Trigger else None)
             self.tray.show()
+
+    @Slot(QRect)
+    def _fit_screen(self, geometry):
+        # Qt gives logical pixels after scaling and desktop panel reservations.
+        if geometry.isEmpty() or self.screen().availableGeometry() != geometry:
+            return
+        self.setMinimumSize(min(950, geometry.width()), min(620, geometry.height()))
+        if not self.isMaximized():
+            self.resize(self.size().boundedTo(geometry.size()))
+
+    def _screen_changed(self, screen):
+        if screen:
+            self._fit_screen(screen.availableGeometry())
+            screen.availableGeometryChanged.connect(self._fit_screen, Qt.UniqueConnection)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        # A global Python event filter can crash when Qt wraps private WebEngine
+        # objects on Linux. The top-level QWindow receives pointer events first.
+        if not platforms.WINDOWS and self.windowHandle():
+            self.windowHandle().installEventFilter(self)
+            if not getattr(self, "_watching_screens", False):
+                self.windowHandle().screenChanged.connect(self._screen_changed)
+                self._watching_screens = True
 
     def restore(self):
         self.showNormal()

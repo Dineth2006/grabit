@@ -1,9 +1,11 @@
 """Core download engine: segmented HTTP downloads with pause/resume."""
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
+import shutil
 import threading
 import time
 import uuid
@@ -131,21 +133,57 @@ def guess_filename(url: str, headers: dict | None = None) -> str:
 
 def unique_path(dest: Path) -> Path:
     """Avoid collisions: file.ext, file (1).ext, ..."""
-    if not dest.exists():
+    if not os.path.lexists(dest):
         return dest
     stem, suffix = dest.stem, dest.suffix
     i = 1
     while True:
         cand = dest.with_name(f"{stem} ({i}){suffix}")
-        if not cand.exists():
+        if not os.path.lexists(cand):
             return cand
         i += 1
 
 
+def finish_file(source: Path, dest: Path) -> Path:
+    """Publish a completed file without replacing another transfer's output."""
+    while True:
+        target = unique_path(dest)
+        try:
+            if os.name == "nt":
+                source.rename(target)  # Windows rename refuses existing destinations.
+                return target
+            try:
+                os.link(source, target)
+            except OSError as error:
+                if error.errno not in (errno.EOPNOTSUPP, errno.EPERM, errno.EXDEV):
+                    raise
+                # Downloads may be on a removable drive without hard links.
+                with source.open("rb") as src, target.open("xb") as dst:
+                    try:
+                        shutil.copyfileobj(src, dst, 1024 * 1024)
+                        dst.flush()
+                    except OSError:
+                        target.unlink(missing_ok=True)
+                        raise
+        except FileExistsError:
+            continue
+        source.unlink()
+        return target
+
+
 def safe_name(name):
-    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")[:220]
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")
+    if os.name == "nt":
+        name = name[:220]
     if re.match(r"^(con|nul|prn|aux|com\d|lpt\d)(\.|$)", name, re.I):
         name = "_" + name
+    if os.name == "posix" and len(name.encode("utf8")) > 220:
+        # Preserve normal extensions and leave room for numbered duplicates.
+        suffix = Path(name).suffix
+        if len(suffix.encode("utf8")) > 32:
+            suffix = ""
+        budget = 220 - len(suffix.encode("utf8"))
+        name = name.encode("utf8")[:budget].decode("utf8", "ignore") + suffix
     return name or "download.bin"
 
 
@@ -376,8 +414,7 @@ class DownloadManager:
             size = d.part_path.stat().st_size
             if d.done != size or (d.total_size and size != d.total_size):
                 raise ValueError("Incomplete download")
-            final = unique_path(d.path)
-            d.part_path.rename(final)
+            final = finish_file(d.part_path, d.path)
             d.filename = final.name
             d.total_size = size
             d.finished_at = time.time()

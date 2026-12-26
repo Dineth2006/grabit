@@ -17,7 +17,7 @@ class MediaTests(unittest.TestCase):
         folder = Path.cwd() / "Downloads" / "100% complete" / "78694d90fcd8"
         cdn = "https://scontent.example.cdninstagram.com/" + "a" * 110 + ".mp4?token=private"
         for url in (cdn, "https://example.org/video"):
-            opts = {"outtmpl": media_template(folder, url), "windowsfilenames": True}
+            opts = {"outtmpl": media_template(folder, url), "windowsfilenames": os.name == "nt"}
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = {"title": "\U0001F3AC" * 180, "id": cdn, "ext": "mp4"}
                 path = Path(ydl.prepare_filename(info))
@@ -26,7 +26,10 @@ class MediaTests(unittest.TestCase):
                 if url == cdn:
                     self.assertEqual(path.name, "Instagram video [78694d90fcd8].mp4")
                 part = str(path) + ".part-Frag123456"
-                self.assertLess(len(part.encode("utf-16-le")) // 2, 260)
+                if os.name == "nt":
+                    self.assertLess(len(part.encode("utf-16-le")) // 2, 260)
+                else:
+                    self.assertLessEqual(len(Path(part).name.encode("utf8")), 255)
                 self.assertNotEqual(ydl.prepare_filename(dict(info, playlist_index=1)),
                                     ydl.prepare_filename(dict(info, playlist_index=2)))
 

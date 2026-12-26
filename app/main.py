@@ -11,9 +11,9 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from . import settings
+from . import platforms, settings
 from .api_server import ApiServer
-from .engine import DownloadManager
+from .engine import DownloadManager, State
 from .gui import GrabItWindow
 from .ytdlp import MediaManager
 
@@ -29,6 +29,8 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("GrabIt")
+    if sys.platform.startswith("linux"):
+        app.setDesktopFileName("grabit")
     if len(sys.argv) == 3 and sys.argv[1] == "--browser-setup":
         from .browsers import BROWSERS, open_setup
         for key in dict.fromkeys(sys.argv[2].split(",")):
@@ -43,6 +45,11 @@ def main() -> int:
     app.setQuitOnLastWindowClosed(False)
     name = "GrabIt-" + hashlib.sha256(str(settings.USER_DATA.resolve()).encode()).hexdigest()[:20]
     client = QLocalSocket()
+    server = QLocalServer()
+    if sys.platform.startswith("linux"):
+        # Linux releases abstract sockets on exit, including crashes and SIGKILL.
+        client.setSocketOptions(QLocalSocket.SocketOption.AbstractNamespaceOption)
+        server.setSocketOptions(QLocalServer.SocketOption.AbstractNamespaceOption)
     client.connectToServer(name)
     if client.waitForConnected(500):
         if "--service" not in sys.argv:
@@ -50,10 +57,10 @@ def main() -> int:
             client.waitForBytesWritten(500)
         client.disconnectFromServer()
         return 0
-    server = QLocalServer()
     if not server.listen(name):
         return 1
 
+    settings.USER_DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
     st = settings.load()
     dest = Path(os.environ.get("GRABIT_DEST", str(st["dest"])))
     dest.mkdir(parents=True, exist_ok=True)
@@ -79,6 +86,18 @@ def main() -> int:
     checkpoint = QTimer()
     checkpoint.timeout.connect(mgr.checkpoint)
 
+    if "--service" in sys.argv and not platforms.WINDOWS and st["notifications"]:
+        # A login service has no visible window. Its timer stops on promotion.
+        seen = {d.id for d in mgr.list() if d.state == State.FINISHED}
+
+        def notify_finished():
+            for job in mgr.list():
+                if job.state == State.FINISHED and job.id not in seen:
+                    seen.add(job.id)
+                    platforms.linux.notify(job.filename)
+
+        checkpoint.timeout.connect(notify_finished)
+
     def show_window():
         nonlocal win
         if win is None:
@@ -103,7 +122,8 @@ def main() -> int:
         checkpoint.start(3000)
     else:
         win = GrabItWindow(mgr, media, api)
-        if not st["start_minimized"] or not win.tray:
+        if (not st["start_minimized"] or not win.tray
+                or (not platforms.WINDOWS and not st["setup_complete"])):
             win.show()
 
     code = app.exec()
