@@ -1,18 +1,20 @@
-"""Run as a normal user on an isolated Fedora test desktop after installing the RPM."""
+"""Run as a normal user on an isolated Linux desktop with a package or AppImage."""
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import time
 from urllib.request import urlopen
 
 
-def launch(profile):
+def launch(profile, executable):
     port_file = profile / "api_port.txt"
     port_file.unlink(missing_ok=True)
     start = time.monotonic()
-    process = subprocess.Popen(["grabit"])
+    process = subprocess.Popen([executable], start_new_session=True)
     try:
         for _ in range(200):
             if process.poll() is not None:
@@ -27,12 +29,12 @@ def launch(profile):
         print("API ready after %.2f seconds" % (time.monotonic() - start))
         time.sleep(4)
         assert process.poll() is None
-        subprocess.run(["grabit", "--service"], timeout=12, check=True)
+        subprocess.run([executable, "--service"], timeout=12, check=True)
         assert process.poll() is None and int(port_file.read_text()) == port
         print("Second launch reused the running instance")
     finally:
         if process.poll() is None:
-            process.kill()
+            os.killpg(process.pid, signal.SIGKILL)
         process.wait(timeout=5)
 
 
@@ -40,6 +42,12 @@ if __name__ == "__main__":
     with TemporaryDirectory() as folder:
         profile = Path(folder)
         os.environ.update(GRABIT_DATA=folder, GRABIT_DEST=str(profile / "files"))
-        launch(profile)
-        launch(profile)
+        os.environ.update(XDG_DATA_HOME=str(profile / "data"), XDG_CONFIG_HOME=str(profile / "config"))
+        executable = sys.argv[1] if len(sys.argv) == 2 else "grabit"
+        launch(profile, executable)
+        launch(profile, executable)
+        if executable.endswith(".AppImage"):
+            manifests = list((profile / "data/grabit").glob("extension-*/manifest.json"))
+            assert len(manifests) == 1 and json.loads(manifests[0].read_text())["version"] == "1.4.0"
+            print("Browser extension persisted outside the mount")
         print("Restart after abrupt termination passed")

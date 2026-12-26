@@ -11,7 +11,7 @@ Fedora Workstation and Fedora KDE on x86-64 come first. A friend will test the R
 | Fedora container build, RPM and tester handoff | Complete |
 | First launch, browser discovery, login startup and desktop integration | Complete |
 | Fedora hardware feedback, fixes and retesting | In progress (awaiting hardware feedback) |
-| Debian package and AppImage | Planned |
+| Debian package and AppImage | Local previews built and tested |
 | Linux update verification and automated builds | Planned |
 | Windows and Linux release candidate, final checks and approval | Planned |
 
@@ -67,9 +67,17 @@ The [Fedora build instructions](packaging/fedora/README.md) cover x86-64 packagi
 - Ran the [local sample](packaging/fedora/sample.py) with the installed transfer engine. Paused and resumed a 12 MiB download over 12 segments and verified the final SHA-256.
 - Still awaiting the first physical desktop test. Virtual display checks do not verify native graphics, desktop panels, real browser prompts or laptop performance.
 
+## Debian and portable previews
+
+The [build and testing guide](packaging/debian/README.md) covers both unsigned x86-64 formats in output/debian. The Windows release and Fedora RPM version are unchanged.
+
+- Installed the Debian 13 package with APT in a clean container. Verified its files, launch, single-instance behavior, restart after forced termination and removal.
+- Ran the extracted AppImage on Debian 13 and mounted the AppImage on Ubuntu 26.04 WSLg. Confirmed that the extension folder survives a restart. On Fedora 45 the extracted Python runtime imported GrabIt and located the media tools. A physical desktop check remains open.
+- The installed Debian and extracted AppImage suites each passed 32 tests with one platform skip. Windows passed 29 with four skips. All three extension suites passed.
+
 ## Next steps
 
-Collect Fedora hardware feedback using the tester guide. Check first-run setup, display scaling, login startup, notifications, browser approval and download behavior. Retest fixes before extending packaging to other distributions.
+Collect Fedora hardware feedback using the tester guide. Check first-run setup, display scaling, login startup, notifications, browser approval and download behavior. Retest fixes across the package formats before a public release.
 
 ## Repeatable checks
 

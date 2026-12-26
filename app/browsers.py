@@ -47,7 +47,13 @@ def store_url(key):
     return prefix + item
 
 
+# The portable launcher exports the unpacked extension outside its temporary mount.
+portable_extension: Path | None = None
+
+
 def extension_dir():
+    if portable_extension:
+        return portable_extension
     if getattr(sys, "frozen", False):
         return Path(sys.executable).parent / "extension"
     return Path(__file__).resolve().parents[1] / "extension"

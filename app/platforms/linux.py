@@ -9,6 +9,10 @@ import shutil
 import subprocess
 
 
+# Set only by our portable launcher. Other AppImages can also set APPIMAGE.
+appimage_path: Path | None = None
+
+
 def _xdg(key, fallback):
     path = Path(os.environ.get(key, ""))
     return path if path.is_absolute() else Path.home() / fallback
@@ -61,9 +65,11 @@ def _startup_file():
 
 
 def _startup_contents():
-    # The RPM launcher adds private wheels to sys.path. Source builds need
+    # The installed launcher adds private wheels to sys.path. Source builds need
     # the absolute interpreter and entry script, independent of login cwd.
-    if Path(sys.argv[0]).name == "grabit" or getattr(sys, "frozen", False):
+    if appimage_path:
+        command = [appimage_path]
+    elif Path(sys.argv[0]).name == "grabit" or getattr(sys, "frozen", False):
         command = [Path(sys.argv[0]).absolute()]
     else:
         command = [Path(sys.executable), Path(__file__).resolve().parents[2] / "entry.py"]

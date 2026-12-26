@@ -1,7 +1,7 @@
 """Profile isolation and real filesystem behavior, with no external network."""
 import errno
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -16,6 +16,13 @@ class PlatformTests(unittest.TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(patch.object(Path, "home", return_value=self.root))
         self.enterContext(patch.dict(os.environ, GRABIT_DATA="", XDG_CONFIG_HOME="", XDG_DATA_HOME=""))
+
+    def test_portable_autostart_uses_image_instead_of_temporary_mount(self):
+        image = PurePosixPath("/home/test/GrabIt test.AppImage")
+        with patch.object(linux, "appimage_path", image):
+            entry = linux._startup_contents()
+            self.assertIn(f'TryExec={image}\n', entry)
+            self.assertIn(f'Exec="{image}" --service', entry)
 
     def test_windows_keeps_current_profile(self):
         data = self.root / "AppData/Roaming/GrabIt"
