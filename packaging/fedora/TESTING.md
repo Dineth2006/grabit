@@ -1,4 +1,4 @@
-# GrabIt for Fedora 45 · 1.4.0 RC1
+# GrabIt for Fedora 45 · 1.4.0 RC1 revision 2
 
 This unsigned test package is for an Intel or AMD x86-64 computer running standard Fedora 45 Workstation or KDE. It has not been tested on a physical desktop yet. If you use Silverblue, Kinoite, another atomic edition, ARM or an older Fedora release, stop here and tell the developer which edition you have.
 
@@ -38,6 +38,13 @@ From the extracted folder run `python3.14 sample.py` as your normal user. Leave 
 2. Open a terminal in the download folder. Run `sha256sum grabit-sample.txt` and compare the result with the sample terminal. Repeat the download and check the first copy stays intact.
 3. For the optional extension checks below, paste that same URL into a normal browser window once per choice. Cancel should leave no completed file. Use browser should leave the GrabIt queue unchanged. Download with GrabIt should create just one job after approval.
 4. Keep the terminal open until you finish any scheduled tests. Press Ctrl+C to stop the sample server. Its URL expires when you stop it.
+
+## What to check in revision 2
+
+- In Settings, switch directly to Downloads, Completed, Scheduled and All files. Check that the sidebar stays usable.
+- In General, try Windows and macOS buttons on both sides. The macOS circles should stay symbol-free on hover. Test minimize, maximize, restore and close. Reopen GrabIt to confirm it remembers your choices.
+- If your desktop has a tray, enable Close to system tray. Close and reopen the window. This should be independent of Start at login.
+- Use the included sample with 16 threads selected. Check the live connection count in Downloads and the peak in Completed. Record the peak and whether the file checksum matches.
 
 ## Try these checks
 

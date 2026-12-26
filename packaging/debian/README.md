@@ -1,4 +1,4 @@
-# GrabIt 1.4.0 Linux preview
+# GrabIt 1.4.0 RC1 revision 2 Linux preview
 
 These unsigned x86-64 builds are for private testing. Use one format at a time. They share your GrabIt settings and queue with other Linux builds. Quit GrabIt before switching. Use a separate test account if you have important transfers.
 
@@ -33,7 +33,14 @@ If FUSE is unavailable, extract once in a fresh directory and keep the extracted
 ./squashfs-root/AppRun
 ```
 
-Start at login uses the AppImage path or the extracted AppRun path. Disable it before moving the file, then enable it from the new location. Settings → Browser integration opens a persistent extension copy under the XDG data directory (normally ~/.local/share/grabit/extension-1.4.0~alpha1-1). Load it manually in a test profile. After a version change, select the new folder. Automatic extension updates are unavailable for unpacked installs.
+Start at login uses the AppImage path or the extracted AppRun path. Disable it before moving the file, then enable it from the new location. Settings → Browser integration opens a persistent extension copy under the XDG data directory (normally ~/.local/share/grabit/extension-1.4.0~rc1-2). Load it manually in a test profile. After a version change, select the new folder. Automatic extension updates are unavailable for unpacked installs.
+
+## What to check in revision 2
+
+- In Settings, switch directly to Downloads, Completed, Scheduled and All files. Check that the sidebar stays usable.
+- In General, try Windows and macOS buttons on both sides. The macOS circles should stay symbol-free on hover. Test minimize, maximize, restore and close. Reopen GrabIt to confirm it remembers your choices.
+- If your desktop has a tray, enable Close to system tray. Close and reopen the window. This should be independent of Start at login.
+- Use the included sample with 16 threads selected. Check the live connection count in Downloads and the peak in Completed. Record the peak and whether the file checksum matches.
 
 ## Check and remove
 

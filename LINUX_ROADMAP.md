@@ -47,7 +47,7 @@ For test runs, set GRABIT_DATA and GRABIT_DEST to disposable folders in Ubuntu b
 
 ## Fedora 45 preview
 
-The [Fedora build instructions](packaging/fedora/README.md) cover x86-64 packaging. Use the tester ZIP for 1.4.0~alpha1-4.fc45 under output/fedora. The earlier revision exposed a stale socket after a forced stop. Linux now uses an abstract local socket, and the restart test passes.
+The [Fedora build instructions](packaging/fedora/README.md) cover x86-64 packaging. Use the tester ZIP for 1.4.0~rc1-2.fc45 under output/fedora. The earlier revision exposed a stale socket after a forced stop. Linux now uses an abstract local socket, and the restart test passes.
 
 - Tested in a separate Fedora 45 container with two CPUs, a 3 GiB limit and Xvfb. Confirmed install, upgrade, file integrity, second launch, recovery after termination, removal with personal data retained, and reinstall.
 - The installed package passed 28 Python tests with one Windows-only skip. Idle proportional memory measured about 466 MiB across the desktop app and WebEngine processes in one sample.
@@ -79,7 +79,7 @@ The [build and testing guide](packaging/debian/README.md) covers both unsigned x
 
 Local RC1 checks passed on Windows (32 tests, four platform skips), Ubuntu WSL, the installed Fedora RPM, extracted Debian package and extracted AppImage (35 tests each, one platform skip). The three Node extension suites and actionlint passed. The packaged Windows service reported 1.4.0 with an empty isolated queue and accepted the extension handshake. Linux container tests ran with an offscreen display, isolated networking and the Qt WebEngine sandbox disabled for the test process. Package signature and dependency checks were skipped for the local unsigned RPM install in the builder container. This does not validate a clean DNF installation.
 
-RC1 supersedes the alpha packages for new tests. Use the Fedora tester ZIP ending in `1.4.0~rc1-1.fc45.x86_64-tester.zip`. Keep existing alpha feedback and reproduce reported failures on RC1. Test the Windows installer in a separate profile. Verify queue retention, startup, extension handoff and browser confirmation on upgrade.
+RC1 supersedes the alpha packages for new tests. Use the Fedora tester ZIP ending in `1.4.0~rc1-2.fc45.x86_64-tester.zip`. Keep existing alpha feedback and reproduce reported failures on RC1. Test the Windows installer in a separate profile. Verify queue retention, startup, extension handoff and browser confirmation on upgrade.
 
 Check Settings > About GrabIt in each package. Declining an update must leave the filesystem unchanged. The Linux updater verifies the same signed manifest as Windows, selects its build format and checks size and SHA-256 before saving the package. It hands installation to the user. RC1 accepts final 1.4.0 when published. Preview signing is blocked. See [release instructions](README.md#publish-a-release).
 

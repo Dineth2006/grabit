@@ -4,7 +4,7 @@ cd /src
 test "$(dpkg --print-architecture)" = amd64
 bash packaging/stage.sh python3.13
 pkg=packaging/debian
-version=$(awk '/^Version:/ {print $2}' packaging/fedora/grabit.spec)-1
+version=$(awk '/^Version:/ {print $2}' packaging/fedora/grabit.spec)-2
 out=/out/debian
 mkdir -p "$out"
 deb=grabit_${version}_amd64.deb
