@@ -19,12 +19,12 @@ GrabIt puts direct links, browser downloads, and supported media pages in one qu
 
 ## Install on Windows
 
-| GrabIt v1.3.0                                                                                             | What to download                                                                                   |
+| GrabIt v1.3.1                                                                                             | What to download                                                                                   |
 | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [Windows installer](https://github.com/Dineth2006/grabit/releases/download/v1.3.0/GrabIt-Setup-1.3.0.exe) | Includes the desktop app, its runtime, and the browser extension files. Start here on x64 Windows. |
-| [Extension ZIP](https://github.com/Dineth2006/grabit/releases/download/v1.3.0/GrabIt-Extension-1.3.0.zip) | Optional separate copy for Chrome or Edge. Requires the desktop app.                               |
+| [Windows installer](https://github.com/Dineth2006/grabit/releases/download/v1.3.1/GrabIt-Setup-1.3.1.exe) | Includes the desktop app, its runtime, and the browser extension files. Start here on x64 Windows. |
+| [Extension ZIP](https://github.com/Dineth2006/grabit/releases/download/v1.3.1/GrabIt-Extension-1.3.1.zip) | Optional separate copy for Chrome or Edge. Requires the desktop app.                               |
 
-1. Run `GrabIt-Setup-1.3.0.exe` from the [official release](https://github.com/Dineth2006/grabit/releases/tag/v1.3.0). Setup installs for the current Windows user. No separate Python installation is needed.
+1. Run `GrabIt-Setup-1.3.1.exe` from the [official release](https://github.com/Dineth2006/grabit/releases/tag/v1.3.1). Setup installs for the current Windows user. No separate Python installation is needed.
 2. Launch **GrabIt** and press **Ctrl+N**. Paste a direct HTTP or HTTPS file link and confirm the destination.
 3. Select **Start download**. Open **Completed** when it finishes, then choose **Open file** or **Reveal**.
 
@@ -32,7 +32,7 @@ The default save folder is `%USERPROFILE%\Downloads\GrabIt`. Change it in **Sett
 
 > **Windows publisher warning**
 >
-> The v1.3.0 installer has no Windows publisher certificate, so Windows may show an unknown publisher warning. GrabIt separately verifies signed update information for in-app upgrades. See [Updates](#updates).
+> The v1.3.1 installer has no Windows publisher certificate, so Windows may show an unknown publisher warning. GrabIt separately verifies signed update information for in-app upgrades. See [Updates](#updates).
 
 ## Connect a browser
 
