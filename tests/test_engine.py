@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 from time import monotonic, sleep, time
 import unittest
+from unittest.mock import patch
 
 from app.engine import DownloadManager, State
 
@@ -20,12 +21,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         start, end = 0, len(PAYLOAD)-1
-        ranged = self.headers.get("Range") and self.path != "/ignore"
+        ranged = self.headers.get("Range") and self.path not in ("/ignore", "/stream")
         if ranged:
             start, end = map(int, self.headers["Range"][6:].split("-"))
             self.server.offsets.append(start)
         self.send_response(206 if ranged else 200)
-        if self.path != "/stream":
+        if self.path not in ("/stream", "/hidden"):
             self.send_header("Accept-Ranges", "bytes")
         if ranged:
             self.send_header("Content-Range", f"bytes {start}-{end}/{len(PAYLOAD)}")
@@ -42,6 +43,9 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(True)
 
     def do_HEAD(self):
+        if self.path == "/nohead":
+            self.send_error(405)
+            return
         self.respond(False)
 
 
@@ -79,7 +83,7 @@ class Transfers(unittest.TestCase):
         self.mgr.restore()
         for d in self.mgr.list():
             self.assertEqual(d.path.parent, self.folder)
-            self.assertEqual(d.seg_used, 2)
+            self.assertEqual(d.seg_used, 8)
             self.assertEqual(d.state, State.FINISHED)
             self.mgr.remove(d.id)
             self.assertEqual(d.path.read_bytes(), PAYLOAD)
@@ -101,6 +105,25 @@ class Transfers(unittest.TestCase):
         self.assertEqual(sorted(self.server.offsets), offsets)
         self.assertEqual(restored.path.read_bytes(), PAYLOAD)
 
+    def test_sixteen_connections(self):
+        content = PAYLOAD * 2
+        with patch(__name__ + ".PAYLOAD", content):
+            d = self.mgr.add(self.url + "large", meta={"seg_count": 16, "speed_limit": 2**21})
+            self.wait(lambda: d.to_dict()["connections"] == 16)
+            self.wait(lambda: not self.mgr.slots_in_use)
+            self.assertEqual(d.path.read_bytes(), content)
+            self.assertEqual(d.to_dict()["peak_connections"], 16)
+
+    def test_hidden_ranges_and_live_counts(self):
+        for route in ("hidden", "nohead"):
+            d = self.mgr.add(self.url + route, meta={"seg_count": 4, "speed_limit": 2**21})
+            self.wait(lambda: d.to_dict()["connections"] == 4)
+            self.wait(lambda: not self.mgr.slots_in_use)
+            self.assertEqual(d.seg_used, 4)
+            self.assertEqual(d.to_dict()["connections"], 0)
+            self.assertEqual(d.to_dict()["peak_connections"], 4)
+            self.assertEqual(d.path.read_bytes(), PAYLOAD)
+
     def test_schedule_slots_and_stream_limit(self):
         self.mgr.slot_limit = 1
         later = self.mgr.add(self.url+"later", meta={"start_at": time()+120})
@@ -110,6 +133,7 @@ class Transfers(unittest.TestCase):
         self.assertEqual(later.state, State.PENDING)
         self.wait(lambda: not self.mgr.slots_in_use)
         self.assertGreaterEqual(monotonic()-start, 1)
+        self.assertEqual(first.seg_used, 1)
         self.assertEqual(first.path.read_bytes(), PAYLOAD)
         self.assertEqual(later.path.read_bytes(), PAYLOAD)
 

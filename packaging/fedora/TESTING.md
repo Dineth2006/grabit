@@ -28,7 +28,7 @@ Search for GrabIt in the applications menu, or run `grabit` from your normal acc
 
 ## First launch
 
-Choose a theme, folder and transfer limits in the setup guide. Browser choices are optional. Finish setup to save preferences and open the selected guides. Skip setup discards unsaved choices. Reopen it in Settings → Advanced. When upgrading from the earlier preview, existing preferences should be prefilled.
+Choose a theme, folder and transfer limits in the setup guide. Browser choices are optional. Finish setup to save preferences and open the selected guides. Skip setup discards unsaved choices. Reopen it in Settings → General. When upgrading from the earlier preview, existing preferences should be prefilled.
 
 ## Test a download without a website
 

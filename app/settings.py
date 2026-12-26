@@ -16,7 +16,8 @@ def defaults() -> dict:
         "updates": True, "notifications": True, "finish": "Do nothing", "delay": 0,
         "browser_prompts": True, "setup_complete": False,
         "autostart": False,      # run as background service at login
-        "start_minimized": False,  # start hidden in the tray
+        "start_minimized": False,  # legacy preference name for closing to tray
+        "control_style": "windows", "control_side": "right",
         "theme": "system",        # "dark" | "light" | "system"
     }
 

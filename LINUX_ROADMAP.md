@@ -1,6 +1,6 @@
 # GrabIt Linux roadmap
 
-Target release **v1.4.0** · Branch **feature/linux-support** · Base **v1.3.0**
+Target release **v1.4.0** · Branch **feature/linux-support** · Base **v1.3.1**
 
 Fedora Workstation and Fedora KDE on x86-64 come first. A friend will test the RPM on real Fedora hardware. No VM required. Stay on this branch between sessions. Keep Windows and Linux on the same engine and UI. Leave the public version and release tags alone until the release is approved.
 
@@ -55,7 +55,7 @@ The [Fedora build instructions](packaging/fedora/README.md) cover x86-64 packagi
 
 ## Linux desktop integration
 
-- The first interactive launch presents a four-step guide. It keeps changes in memory until Finish setup. Skip setup and Escape discard edits. Reopen the guide in Settings → Advanced. Existing preview users see their preferences prefilled.
+- The first interactive launch presents a four-step guide. It keeps changes in memory until Finish setup. Skip setup and Escape discard edits. Reopen the guide in Settings → General. Existing preview users see their preferences prefilled.
 - GrabIt checks PATH for native Chrome, Chromium, Edge, Brave, Opera and Vivaldi. Browser choices start unchecked. Setup opens a local guide for each selected browser. Manual installation remains available. Sandboxed browser editions may need a separate accessible copy. Firefox integration is pending.
 - Start at login is opt-in. GrabIt writes an XDG autostart entry under the user's configuration directory and starts the background service. Turn it off before removing the RPM. Completion alerts use notify-send when available and fall back to the tray.
 - Tested upgrading from build 2 to build 3 on Fedora 45. Validated the generated desktop entry, launched it under a private desktop session, confirmed a local download triggered a notification with Dunst, and opened the app over the running service. Browser discovery and launching used test executables and mocks. Native browser permission dialogs, login after reboot and GNOME/KDE appearance still need real hardware.

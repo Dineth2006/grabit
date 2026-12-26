@@ -122,9 +122,7 @@ def main() -> int:
         checkpoint.start(3000)
     else:
         win = GrabItWindow(mgr, media, api)
-        if (not st["start_minimized"] or not win.tray
-                or (not platforms.WINDOWS and not st["setup_complete"])):
-            win.show()
+        win.show()
 
     code = app.exec()
     server.close()
