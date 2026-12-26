@@ -53,6 +53,7 @@ class Desktop(unittest.TestCase):
             mgr = DownloadManager(root)
             media = MediaManager(root)
             media.set_manager(mgr)
+            self.enterContext(patch("app.updater.Updater.automatic"))
             self.window = GrabItWindow(mgr, media, None)
             if sys.platform.startswith("linux"):
                 area = self.window.screen().availableGeometry()
@@ -107,7 +108,7 @@ class Desktop(unittest.TestCase):
             self.assertEqual(self.js('!!document.querySelector("[data-pref=start_minimized]")'),
                              self.window.tray is not None)
             self.js('section="About GrabIt"; showSettings()')
-            if platforms.WINDOWS:
+            if platforms.WINDOWS or self.window.bridge.updater is not None:
                 offer = {"version": "99.0.0", "size": 1000}
                 with patch("app.updater.fetch_manifest", return_value=offer), \
                         patch("app.updater.download") as download:
@@ -116,6 +117,15 @@ class Desktop(unittest.TestCase):
                     self.js('$(".updateActions [data-action=dismiss]").click()')
                     self.wait(lambda: self.js('!popup.open'))
                     download.assert_not_called()
+                    if not platforms.WINDOWS:
+                        download.return_value = root / "update.deb"
+                        self.js('$("[data-action=checkUpdate]").click()')
+                        self.wait(lambda: self.js('popup.open && !!$("[data-action=installUpdate]")'))
+                        self.js('$("[data-action=installUpdate]").click()')
+                        self.wait(lambda: self.js('popup.open && popup.textContent.includes("update.deb")'))
+                        download.assert_called_once()
+                        self.js('$("#popup [data-action=dismiss]").click()')
+                        self.wait(lambda: self.js('!popup.open'))
             else:
                 self.assertFalse(self.js('!!document.querySelector("[data-action=checkUpdate]")'))
                 self.assertIsNone(self.window.bridge.updater)

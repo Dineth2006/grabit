@@ -19,20 +19,28 @@ cp -R app/fonts app/ui "$dest/app/"
 find "$dest/app" -type f -exec chmod 644 {} +
 install -m644 assets/grabit.png assets/Node-LICENSE.txt "$dest/assets/"
 install -m644 extension/*.{js,html,css,json,png,ttf,txt} "$dest/extension/"
-# Give the staged preview its own identity without changing the stable source version.
-"$python" - <<'PY'
+# Record the package format without guessing from the host distribution.
+"$python" - "$1" <<'PY'
 from pathlib import Path
-import json, re
+import json, re, sys
+from app.version import __version__, PREVIEW
 pkg = Path("/stage/grabit")
 spec = Path("packaging/fedora/grabit.spec").read_text()
-version, preview = re.search(r"^Version: (\S+)~(\w+)$", spec, re.M).groups()
-p = pkg / "app/version.py"
-p.write_text(re.sub(r'^__version__ = .*', f'__version__ = "{version}"', p.read_text(), flags=re.M))
+expected = __version__ + ("~" + PREVIEW if PREVIEW else "")
+if re.search(r"^Version: (\S+)", spec, re.M)[1] != expected:
+    raise SystemExit("RPM spec and desktop versions must agree")
+kind = "rpm" if sys.argv[1] == "python3.14" else "deb"
+with (pkg / "app/version.py").open("a") as stream:
+    print(f'\nLINUX_PACKAGE = "{kind}"', file=stream)
 p = pkg / "extension/manifest.json"
 manifest = json.loads(p.read_text())
-manifest.update(version=version, version_name=f"{version} {preview}")
-p.write_text(json.dumps(manifest, indent=2))
+if manifest["version"] != __version__:
+    raise SystemExit("Extension and desktop versions must agree")
+if PREVIEW:
+    manifest["version_name"] = f"{__version__} {PREVIEW}"
+    p.write_text(json.dumps(manifest, indent=2))
 PY
+(cd /stage && QTWEBENGINE_DISABLE_SANDBOX=1 PYTHONPATH="$dest:$dest/vendor:/src" "$python" -SB -m unittest discover -s /src/tests)
 sed 's/\r$//' "$pkg/grabit" > /stage/grabit-launcher
 sed 's/\r$//' "$pkg/grabit.desktop" > /stage/grabit.desktop
 desktop-file-validate /stage/grabit.desktop

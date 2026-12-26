@@ -8,7 +8,7 @@ docker build -t grabit-builder:fc45 packaging/fedora
 docker run --rm -v "${PWD}:/src:ro" -v "${PWD}/output:/out" grabit-builder:fc45
 ```
 
-The container uses Python 3.14 and a private wheel directory. Only RPM staging gets the preview version. The Windows release version, signing credentials and user profiles are not required. Supply PIP_NO_INDEX=1 and PIP_FIND_LINKS=/src/build/fedora-wheels if using a local Linux Python 3.14 wheel cache.
+The container uses Python 3.14 and a private wheel directory. The spec must match the desktop version and preview suffix. The Windows release version, signing credentials and user profiles are not required. Supply PIP_NO_INDEX=1 and PIP_FIND_LINKS=/src/build/fedora-wheels if using a local Linux Python 3.14 wheel cache.
 
 The build outputs an RPM and SHA-256 file in output/fedora/x86_64 and creates a tester ZIP in output/fedora. Run kit.py with an existing RPM path to recreate the ZIP using Python 3.11 or newer.
 

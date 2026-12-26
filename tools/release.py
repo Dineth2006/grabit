@@ -8,7 +8,7 @@ import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from app.version import __version__ as version
+from app.version import __version__ as version, PREVIEW, linux_artifacts
 from app.browsers import BROWSERS
 
 OUT = Path("output") / version
@@ -47,10 +47,15 @@ def signing_key(init):
 
 
 def sign():
+    if PREVIEW:
+        raise ValueError("Preview builds cannot be signed as stable releases")
     key = signing_key(False)
     artifacts = {}
-    for name in (f"GrabIt-Setup-{version}.exe", f"GrabIt-Extension-{version}.zip"):
+    for name in (f"GrabIt-Setup-{version}.exe", f"GrabIt-Extension-{version}.zip",
+                 *linux_artifacts(version).values()):
         path = OUT / name
+        if not 0 < path.stat().st_size <= 2**30:
+            raise ValueError(f"Invalid artifact size: {name}")
         with path.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         artifacts[name] = {"sha256": digest, "size": path.stat().st_size}

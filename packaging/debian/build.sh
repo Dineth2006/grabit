@@ -26,13 +26,14 @@ Maintainer: GrabIt contributors <grabit@users.noreply.github.com>
 Installed-Size: $(du -sk "$app" | cut -f1)
 Depends: python3.13, ca-certificates, $(tr ' ' '\n' < "$pkg/dependencies" | paste -sd, -)
 Homepage: https://github.com/Dineth2006/grabit
-Description: GrabIt desktop download manager (Linux preview)
+Description: GrabIt desktop download manager
  Manage file and media downloads with optional Chromium integration.
 EOF
 dpkg-deb --root-owner-group -Zzstd -z6 --build "$app" "/stage/$deb"
 mv "/stage/$deb" "$out/$deb"
 rm "$app/DEBIAN/control" "$app/usr/bin/grabit"
 rmdir "$app/DEBIAN"
+echo 'LINUX_PACKAGE = "appimage"' >> "$app/opt/grabit/app/version.py"
 install -m755 "$pkg/AppRun" "$app/AppRun"
 install -m644 "$pkg/launch.py" "$app/launch.py"
 echo "$version" > "$app/build-id"

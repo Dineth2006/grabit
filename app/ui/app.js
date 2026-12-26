@@ -218,7 +218,7 @@ function shell() {
  ${btn("settings", icon("settings") + "Settings", "bottom " + (current === "settings" ? "active" : ""))}
  ${btn("help", icon("help") + "Help & shortcuts", "bottom")}`;
   $("footer").innerHTML =
-    `<span><span class="green">●</span>  Connected</span>${prefs.threads} threads per file  ·  ${prefs.limit ? prefs.limit + " MB/s" : "No speed limit"}<b>↓  ${rate(speed)}</b><small>GrabIt ${state.version}</small>`;
+    `<span><span class="green">●</span>  Connected</span>${prefs.threads} threads per file  ·  ${prefs.limit ? prefs.limit + " MB/s" : "No speed limit"}<b>↓  ${rate(speed)}</b><small>GrabIt ${state.version}${state.preview ? " " + esc(state.preview) : ""}</small>`;
 }
 function navigate(key, id = "") {
   page = key;
@@ -748,8 +748,8 @@ function showSettings() {
       ),
     ],
     "About GrabIt": [
-      `<h3>GrabIt ${state.version}</h3><p>Desktop download manager</p>`,
-      ...(state.windows ? [row(
+      `<h3>GrabIt ${state.version}${state.preview ? " " + esc(state.preview) : ""}</h3><p>Desktop download manager</p>`,
+      ...(state.updatesAvailable ? [row(
         "Check for updates automatically",
         "GrabIt will ask before downloading a new version.",
         toggle("updates"),
@@ -1103,12 +1103,17 @@ new QWebChannel(qt.webChannelTransport, (channel) => {
     if (r.folder && wizard.open) { draft.dest = r.folder; showStep(); }
     if (r.browserMessage) toast(r.browserMessage);
     if (r.updateStatus) toast(r.updateStatus);
+    if (r.verifiedPackage) {
+      dialog("Update verified", `<p>Saved to</p><p style="overflow-wrap:anywhere">${esc(r.verifiedPackage)}</p>
+        <p>Quit GrabIt before installing. Open the package with your software installer, or make the AppImage executable and launch it from its permanent location.</p>
+        ${btn("dismiss", "Done", "primary")}`);
+    }
     if (r.updateAvailable) {
       const offer = () =>
         dialog(
           "GrabIt " + esc(r.updateAvailable) + " is available",
-          `<p>Download the verified installer (${fmt(r.size)}) and restart GrabIt? Your settings and download history will be kept.</p>
-        <div class="flex updateActions">${btn("dismiss", "Later")}${btn("installUpdate", "Download and install", "primary")}</div>`,
+          `<p>${state.windows ? "Download the installer and restart GrabIt?" : "Download and verify the package for manual installation?"} (${fmt(r.size)})</p>
+        <div class="flex updateActions">${btn("dismiss", "Later")}${btn("installUpdate", state.windows ? "Download and install" : "Download and verify", "primary")}</div>`,
         );
       if (popup.open) popup.addEventListener("close", offer, { once: true });
       else offer();

@@ -120,6 +120,8 @@ GrabIt checks URLs against yt-dlp’s site extractors and recognizes HLS (`.m3u8
 
 ## Updates
 
+**Linux 1.4.0 RC1** is a testing build. See the [Fedora guide](packaging/fedora/TESTING.md) or [Debian and AppImage guide](packaging/debian/README.md). Packaged Linux builds offer stable updates in the same format. Select **Download and verify** to save a checked package under `$XDG_DATA_HOME/grabit/updates` (normally `~/.local/share/grabit/updates`). Quit GrabIt before installing with DNF or APT. For AppImage, move the verified file to a permanent location, make it executable and reselect the extension folder if its path changed. The app never requests root access.
+
 The packaged desktop app checks [GitHub Releases](https://github.com/Dineth2006/grabit/releases) at startup and every 12 hours while running. **Settings → About GrabIt** lets you check manually or disable automatic checks.
 
 1. GrabIt fetches `update.json` and verifies its Ed25519 signature with the public key bundled in the app.
@@ -234,9 +236,9 @@ The build checks JavaScript syntax, runs tests, and creates the installer and ex
 
 ### Publish a release
 
-The [release workflow](.github/workflows/release.yml) runs on version tags. A regular push to `master` does not publish an update.
+The [release workflow](.github/workflows/release.yml) builds Windows and Linux on version tags, pushes to `feature/linux-support` and manual runs. Only a pushed release tag can publish. A regular push to `master` does not publish an update.
 
-1. Set the same new version in [app/version.py](app/version.py) and [extension/manifest.json](extension/manifest.json).
+1. Set the same new version in [app/version.py](app/version.py) and [extension/manifest.json](extension/manifest.json). For stable releases clear `PREVIEW` to an empty string and set the [RPM spec](packaging/fedora/grabit.spec) Version to the same number without a preview suffix. Keep package revision 1 for each new version.
 2. Test and commit the reviewed changes. An administrator can then publish a new tag. For example, for version `1.3.0` run the commands below from the intended release commit.
 
    ```powershell
@@ -245,7 +247,7 @@ The [release workflow](.github/workflows/release.yml) runs on version tags. A re
    git push origin v1.3.0
    ```
 
-3. Follow the [Actions run](https://github.com/Dineth2006/grabit/actions/workflows/release.yml). The Windows job builds and tests both packages. The publish job uses the `release` environment’s `GRABIT_SIGNING_KEY` to sign the manifest and publishes all three assets.
+3. Follow the [Actions run](https://github.com/Dineth2006/grabit/actions/workflows/release.yml). The Windows job builds and tests both packages. The publish job uses the `release` environment’s `GRABIT_SIGNING_KEY` to sign the manifest and publishes the installer, extension, RPM, DEB, AppImage and signed manifest.
 4. Verify the assets on [GitHub Releases](https://github.com/Dineth2006/grabit/releases). Browser store submissions are separate. Ship corrections under a new version so existing installations can detect them.
 
 ### Project map

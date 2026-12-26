@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QMainWindow, QMenu,
 from . import browsers, platforms, settings
 from .api_server import looks_like_media, probe_url
 from .engine import State, guess_filename, MAX_CONNECTIONS
-from .version import __version__
+from .version import __version__, LINUX_PACKAGE, PREVIEW
 from .updater import Updater
 
 ROOT = Path(__file__).resolve().parent
@@ -67,7 +67,7 @@ class Bridge(QObject):
         self.win, self.mgr, self.media = win, mgr, media
         self.prefs = settings.load()
         self.prefs.update(dest=str(mgr.dest_dir), autostart=settings.autostart_enabled())
-        self.updater = Updater(self) if platforms.WINDOWS else None
+        self.updater = Updater(self) if platforms.WINDOWS or LINUX_PACKAGE else None
         self.browsers = win.api.browsers if win.api else browsers.Connections()
         self.detected = browsers.detect()
         self.desktop_notifications = not platforms.WINDOWS and bool(platforms.linux.notification_tool())
@@ -159,8 +159,8 @@ class Bridge(QObject):
                     row["matches"] = False
             rows.append(row)
         state = json.dumps(dict(jobs=rows, files=list(self.files.values()), prefs=self.prefs, max_connections=MAX_CONNECTIONS,
-                                storage=storage, dark=dark, version=__version__, speeds=self.speeds,
-                                windows=platforms.WINDOWS, tray=self.win.tray is not None,
+                                storage=storage, dark=dark, version=__version__, preview=PREVIEW, speeds=self.speeds,
+                                windows=platforms.WINDOWS, updatesAvailable=self.updater is not None, tray=self.win.tray is not None,
                                 canNotify=self.desktop_notifications or self.win.tray is not None,
                                 browsers=self.browsers.snapshot(self.detected),
                                 extensionFolder=str(browsers.extension_dir())))

@@ -1,4 +1,4 @@
-# GrabIt for Fedora 45 · 1.4.0 preview · build 4
+# GrabIt for Fedora 45 · 1.4.0 RC1
 
 This unsigned test package is for an Intel or AMD x86-64 computer running standard Fedora 45 Workstation or KDE. It has not been tested on a physical desktop yet. If you use Silverblue, Kinoite, another atomic edition, ARM or an older Fedora release, stop here and tell the developer which edition you have.
 

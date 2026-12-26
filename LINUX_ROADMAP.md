@@ -12,8 +12,8 @@ Fedora Workstation and Fedora KDE on x86-64 come first. A friend will test the R
 | First launch, browser discovery, login startup and desktop integration | Complete |
 | Fedora hardware feedback, fixes and retesting | In progress (awaiting hardware feedback) |
 | Debian package and AppImage | Local previews built and tested |
-| Linux update verification and automated builds | Planned |
-| Windows and Linux release candidate, final checks and approval | Planned |
+| Linux update verification and automated builds | Implemented locally, hosted run pending |
+| Windows and Linux release candidate, final checks and approval | RC1 in testing, approval pending |
 
 ## Cross-platform compatibility
 
@@ -74,6 +74,14 @@ The [build and testing guide](packaging/debian/README.md) covers both unsigned x
 - Installed the Debian 13 package with APT in a clean container. Verified its files, launch, single-instance behavior, restart after forced termination and removal.
 - Ran the extracted AppImage on Debian 13 and mounted the AppImage on Ubuntu 26.04 WSLg. Confirmed that the extension folder survives a restart. On Fedora 45 the extracted Python runtime imported GrabIt and located the media tools. A physical desktop check remains open.
 - The installed Debian and extracted AppImage suites each passed 32 tests with one platform skip. Windows passed 29 with four skips. All three extension suites passed.
+
+## Release candidate verification
+
+Local RC1 checks passed on Windows (32 tests, four platform skips), Ubuntu WSL, the installed Fedora RPM, extracted Debian package and extracted AppImage (35 tests each, one platform skip). The three Node extension suites and actionlint passed. The packaged Windows service reported 1.4.0 with an empty isolated queue and accepted the extension handshake. Linux container tests ran with an offscreen display, isolated networking and the Qt WebEngine sandbox disabled for the test process. Package signature and dependency checks were skipped for the local unsigned RPM install in the builder container. This does not validate a clean DNF installation.
+
+RC1 supersedes the alpha packages for new tests. Use the Fedora tester ZIP ending in `1.4.0~rc1-1.fc45.x86_64-tester.zip`. Keep existing alpha feedback and reproduce reported failures on RC1. Test the Windows installer in a separate profile. Verify queue retention, startup, extension handoff and browser confirmation on upgrade.
+
+Check Settings > About GrabIt in each package. Declining an update must leave the filesystem unchanged. The Linux updater verifies the same signed manifest as Windows, selects its build format and checks size and SHA-256 before saving the package. It hands installation to the user. RC1 accepts final 1.4.0 when published. Preview signing is blocked. See [release instructions](README.md#publish-a-release).
 
 ## Next steps
 

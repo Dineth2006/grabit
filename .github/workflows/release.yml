@@ -1,11 +1,13 @@
 name: Release GrabIt
 on:
+  workflow_dispatch:
   push:
+    branches: [feature/linux-support]
     tags: ["v*.*.*"]
 permissions:
   contents: read
 concurrency:
-  group: grabit-stable-release
+  group: grabit-${{ github.ref_type == 'tag' && 'stable-release' || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -27,7 +29,9 @@ jobs:
       - name: Test and build the installer and extension
         run: ./tools/build.ps1 -Python python
       - id: version
-        run: '"version=$($env:GITHUB_REF_NAME.Substring(1))" >> $env:GITHUB_OUTPUT'
+        run: |
+          $version = python -B -c "from app.version import __version__; print(__version__)"
+          "version=$version" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -36,8 +40,34 @@ jobs:
             output/${{ steps.version.outputs.version }}/GrabIt-Extension-*.zip
           if-no-files-found: error
           compression-level: 0
+  linux:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [fedora, debian]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test Linux packages
+        run: |
+          mkdir -p output
+          docker build -t grabit-builder packaging/${{ matrix.distro }}
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/output:/out" grabit-builder
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.distro }}
+          path: |
+            output/**/*.rpm
+            output/**/*.deb
+            output/**/*.AppImage
+          if-no-files-found: error
+          compression-level: 0
+
   publish:
-    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [build, linux]
     runs-on: windows-2025
     environment: release
     permissions:
@@ -56,6 +86,13 @@ jobs:
         with:
           name: windows
           path: output/${{ needs.build.outputs.version }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-*
+          path: linux
+      - name: Collect Linux packages
+        run: |
+          Get-ChildItem linux -Recurse -File | Copy-Item -Destination "output/${{ needs.build.outputs.version }}" -ErrorAction Stop
       - run: python -m pip install cryptography
       - name: Sign the release manifest
         env:
@@ -67,7 +104,11 @@ jobs:
         run: |
           $version = $env:GITHUB_REF_NAME.Substring(1)
           $folder = "output/$version"
-          gh release create "$env:GITHUB_REF_NAME" --verify-tag --generate-notes --title "GrabIt $version" "$folder/GrabIt-Setup-$version.exe" "$folder/GrabIt-Extension-$version.zip" "$folder/update.json"
+          $manifest = Get-Content "$folder/update.json" -Raw | ConvertFrom-Json
+          $payload = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($manifest.payload)) | ConvertFrom-Json
+          $assets = @($payload.artifacts.psobject.Properties.Name | ForEach-Object { "$folder/$_" })
+          $assets += "$folder/update.json"
+          gh release create "$env:GITHUB_REF_NAME" --verify-tag --generate-notes --title "GrabIt $version" @assets
 
   chrome-update:
     needs: [build, publish]
