@@ -202,7 +202,7 @@ async function init() {
       referer: url === tabUrl ? tabUrl : "",
     });
     if (res && res.ok) {
-      toast("✓ Sent to GrabIt", true);
+      toast(res.review ? "Checking links in GrabIt" : "Sent to GrabIt", true);
       $("url").value = "";
       refreshJobs();
     } else {

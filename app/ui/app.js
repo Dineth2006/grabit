@@ -192,6 +192,7 @@ function update(data) {
   if (page === "settings" && (settings.dataset.prefs !== JSON.stringify(prefs) ||
       (section === "Browser integration" && settings.dataset.browsers !== JSON.stringify(state.browsers))))
     showSettings();
+  nextBrowserLink();
 }
 function shell() {
   const counts = [
@@ -793,10 +794,16 @@ const delays = [
   [3600, "In 1 hour"],
   [86400, "In 24 hours"],
 ];
+const mediaFormats = [
+  ["best", "Best quality"], ["audio", "Audio only (MP3)"],
+  ...choices(["4k", "1440p", "1080p", "720p", "480p", "360p"]),
+];
+let review = null, nextScan = 0;
 let batch = false,
   probeTimer;
 function newDownload(multiple = false) {
   batch = multiple;
+  review = null;
   popup.className = "new";
   popup.innerHTML = `<h2>New download</h2><p>Paste a link. GrabIt takes care of the rest.</p>
  ${btn("dismiss", icon("close"), "plain close", "", "Close")}
@@ -834,10 +841,11 @@ function detect() {
   $(".detected").textContent = !valid
     ? "Enter an HTTP or HTTPS link."
     : batch
-      ? links.length + " links ready"
+      ? links.length + " links to review"
       : "Checking file…";
   $(".note").textContent = "";
   $('[data-action="queue"]').innerHTML = icon("scheduled") + "Add to queue";
+  $('[data-action="start"]').innerHTML = icon(batch ? "files" : "downloads") + (batch ? "Review batch" : "Start download");
   if (valid && !batch)
     probeTimer = setTimeout(() => send("probe", links[0]), 320);
 }
@@ -850,6 +858,8 @@ function detected(url, info) {
       ? name.split(".").pop().toUpperCase() + " archive"
       : category(name);
   const html = /^text\/html\b/i.test(info.content_type || "");
+  const playlistHint = info.media && /[?&]list=|\/(playlists?|sets)\//i.test(url);
+  if (playlistHint) $('[data-action="start"]').innerHTML = icon("files") + "Review playlist";
   const desc = html ? "Web page" : info.media
     ? "Media page"
     : info.error
@@ -862,11 +872,11 @@ function detected(url, info) {
   $(".detected").innerHTML =
     fileIcon(name) +
     `<div class="ellipsis"><b>${esc(name)}</b><p>${esc(desc)}</p></div>
- ${html ? select("pageMode", [["file", "Save HTML"], ["media", "Find media"]], "file") : info.media ? select("quality", choices(["best", "4k", "1440p", "1080p", "720p", "480p", "360p", "audio"]), "best") : info.error ? "" : '<span class="green">' + icon("completed") + "</span>"}`;
+ ${html ? select("pageMode", [["file", "Save HTML"], ["media", "Find media"]], "file") : info.media ? select("quality", mediaFormats, "best") : info.error ? "" : '<span class="green">' + icon("completed") + "</span>"}`;
   $(".note").innerHTML = html
     ? "Choose Find media to try embedded video or audio on this page."
     : info.media
-    ? "GrabIt will use the selected media quality."
+    ? "If this link contains a playlist, you can choose items before downloading."
     : info.error
       ? "Could not reach server. You can still try downloading."
       : ranges
@@ -875,17 +885,66 @@ function detected(url, info) {
           "</span> This server supports multi-threaded downloads."
         : "This server will use one connection.";
 }
-function start(at = 0) {
-  if (!urls().length) return;
-  send("add", {
-    urls: urls(),
-    dest: $("#dest").value,
-    threads: +$("#count").value,
-    limit: +$("#speed").value,
-    mediaPage: $("#pageMode")?.value === "media",
-    quality: $("#quality")?.value || "best",
-    at,
-  });
+function start(at = 0, external = null) {
+  if (review || !urls().length) return;
+  clearTimeout(probeTimer);
+  review = {
+    id: ++nextScan, urls: urls(), dest: external?.dest || $("#dest").value,
+    threads: +$("#count").value, limit: +$("#speed").value, at,
+    mediaPage: !!external || $("#pageMode")?.value === "media",
+    quality: external?.quality || $("#quality")?.value || "best",
+    form: document.createDocumentFragment(),
+  };
+  while (popup.firstChild) review.form.append(popup.firstChild);
+  popup.className = "picker";
+  popup.innerHTML = `<div class="scanLinks flex">${icon("search", 23)}<div><h2>Checking links</h2>
+    <p>Looking for playlists and available items\u2026</p></div>${btn("dismiss", "Cancel")}</div>`;
+  send("inspectLinks", {id: review.id, urls: review.urls, mediaPage: review.mediaPage});
+}
+function submitSelection(items) {
+  if (!items.length || review.sending) return;
+  review.sending = true;
+  const {dest, threads, limit, at, quality} = review;
+  send("add", {items, dest, threads, limit, at, quality: $("#reviewQuality")?.value || quality});
+}
+function showReview(result) {
+  if (!popup.open || !review || review.id !== result.review) return;
+  const {items, errors, playlist} = result;
+  if (!batch && !playlist && !errors.length && items.length === 1)
+    return submitSelection(items);
+  review.items = items;
+  const media = items.some(item => item.media);
+  const title = playlist && review.urls.length === 1 ? "Choose playlist items" : "Review downloads";
+  const rows = items.map((item, i) => {
+    const seconds = Math.round(item.duration);
+    const duration = seconds > 0 ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") : "";
+    const sub = [item.artist, item.group || host(item.url), duration].filter(Boolean).join("  \u00b7  ");
+    return `<label class="pickRow"><input type="checkbox" checked data-pick="${i}">
+      <span class="pickNumber">${String(i+1).padStart(2, "0")}</span>
+      <span class="pickText"><b class="ellipsis" title="${esc(item.title)}">${esc(item.title)}</b>
+      <small class="ellipsis">${esc(sub)}</small></span></label>`;
+  }).join("");
+  popup.innerHTML = `<h2>${title}</h2>${btn("dismiss", icon("close"), "plain close", "", "Cancel")}
+    <p>${items.length ? "Choose what to save. Unchecked items will be skipped." : "No available items. Go back to check the links or try again."}</p>
+    ${result.notices.length ? `<div class="scanError">${esc(result.notices.join(" "))}</div>` : ""}
+    ${errors.length ? `<div class="scanError">Could not read ${errors.length} link(s) from ${esc([...new Set(errors.map(host))].join(", "))}. These links will be skipped.</div>` : ""}
+    <div class="between pickHead"><b id="pickCount" aria-live="polite"></b>${btn("togglePicks", "Deselect all", "plain accent")}</div>
+    <div class="pickList">${rows}</div>
+    ${media ? `<div class="between pickFormat"><div><b>Media format</b><p>GrabIt embeds available artwork in supported formats.</p></div>
+      ${select("reviewQuality", mediaFormats, review.quality)}</div>` : ""}
+    <div class="actions flex">${btn("editLinks", icon("back", 15) + "Back", "plain")}
+      <small class="ellipsis" title="${esc(review.dest)}">${esc(review.at ? date(review.at) : review.dest)}</small>
+      ${btn("confirmPicks", icon(review.at ? "scheduled" : "downloads") + (review.at ? "Schedule selected" : "Download selected"), "primary")}</div>`;
+  updatePicks();
+}
+function updatePicks() {
+  const count = popup.querySelectorAll("[data-pick]:checked").length;
+  const total = review.items.length;
+  $("#pickCount").textContent = count + " of " + total + " selected";
+  const toggle = $('[data-action="togglePicks"]');
+  toggle.disabled = !total;
+  toggle.textContent = count === total ? "Deselect all" : "Select all";
+  $('[data-action="confirmPicks"]').disabled = !count;
 }
 function dialog(name, content) {
   popup.className = "small";
@@ -961,6 +1020,21 @@ document.addEventListener("click", (event) => {
       break;
     case "start":
       start();
+      break;
+    case "editLinks":
+      popup.className = "new";
+      popup.replaceChildren(review.form);
+      review = null;
+      $("#url").focus();
+      break;
+    case "togglePicks": {
+      const selectAll = !!popup.querySelector("[data-pick]:not(:checked)");
+      for (const input of popup.querySelectorAll("[data-pick]")) input.checked = selectAll;
+      updatePicks();
+      break;
+    }
+    case "confirmPicks":
+      submitSelection([...popup.querySelectorAll("[data-pick]:checked")].map(input => review.items[input.dataset.pick]));
       break;
     case "queue":
       if (!$("#delay")) {
@@ -1056,6 +1130,7 @@ document.addEventListener("change", (e) => {
       [k]:
         t.type === "checkbox" ? t.checked : ["finish", "control_style", "control_side"].includes(k) ? t.value : +t.value,
     });
+  if (t.hasAttribute("data-pick")) updatePicks();
   if (t.id === "sort") {
     sort = t.value;
     refreshLibrary();
@@ -1091,14 +1166,39 @@ popup.onclose = () => {
   // A close event may be delivered after another dialog has opened.
   if (popup.open) return;
   clearTimeout(probeTimer);
+  if (review) send("cancelScan");
+  review = null;
   popup.replaceChildren();
+  nextBrowserLink();
 };
+const browserLinks = [];
+function nextBrowserLink() {
+  if (!state || popup.open || wizard.open || !browserLinks.length) return;
+  const link = browserLinks.shift();
+  newDownload();
+  $("#url").value = link.url;
+  detect();
+  start(0, link);
+}
+wizard.addEventListener("close", nextBrowserLink);
 new QWebChannel(qt.webChannelTransport, (channel) => {
   bridge = channel.objects.desktop;
   bridge.changed.connect(update);
-  bridge.error.connect(text => { delete wizard.dataset.saving; toast(text); });
+  bridge.error.connect(text => {
+    delete wizard.dataset.saving;
+    if (review?.sending) {
+      review.sending = false;
+      if (!review.items) popup.close();
+    }
+    toast(text);
+  });
   bridge.result.connect((data) => {
     const r = JSON.parse(data);
+    if (r.review) showReview(r);
+    if (r.browserLink) {
+      browserLinks.push(r.browserLink);
+      nextBrowserLink();
+    }
     if (r.setupSaved) {
       const finish = wizard.dataset.saving === "finish";
       delete wizard.dataset.saving;

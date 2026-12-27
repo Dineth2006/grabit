@@ -4,6 +4,8 @@ from __future__ import annotations
 import os
 import sys
 import hashlib
+import json
+from queue import SimpleQueue
 
 from PySide6.QtCore import QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
@@ -72,6 +74,8 @@ def main() -> int:
     media.set_manager(mgr)
 
     api = ApiServer(mgr, media)
+    browser_links = SimpleQueue()
+    api.review_link = browser_links.put
     try:
         port = api.start()
     except RuntimeError as e:
@@ -104,6 +108,18 @@ def main() -> int:
             checkpoint.stop()
             win = GrabItWindow(mgr, media, api)
         win.restore()
+
+    def check_browser_links():
+        if browser_links.empty():
+            return
+        if win is None or not win.isVisible() or win.isMinimized():
+            show_window()
+        if win.bridge.ready:
+            win.bridge.result.emit(json.dumps({"browserLink": browser_links.get_nowait()}))
+
+    link_timer = QTimer()
+    link_timer.timeout.connect(check_browser_links)
+    link_timer.start(300)
 
     def received():
         socket = server.nextPendingConnection()

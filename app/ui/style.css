@@ -1623,3 +1623,65 @@ textarea + * {
   .setupBody { margin-block: 12px; min-height: 0; }
   #wizard .setting { min-height: 48px; }
 }
+
+/* Playlist and batch selection share the same native dialog and theme tokens. */
+#popup.picker { width: min(620px, 94vw); }
+.scanLinks { gap: 16px; padding: 8px 0; }
+.scanLinks svg { color: var(--accent); }
+.scanLinks button { margin-left: auto; }
+.pickHead { margin: 16px 0 6px; }
+.pickHead button { height: 30px; padding-right: 0; }
+.pickList {
+  max-height: min(370px, 42vh);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+}
+.pickList:empty { display: none; }
+#popup label.pickRow {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 14px;
+  cursor: pointer;
+}
+.pickRow + .pickRow { border-top: 1px solid var(--line); }
+.pickRow:hover, .pickRow:focus-within { background: var(--soft); }
+.pickNumber { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 11px; }
+.pickText { min-width: 0; }
+.pickText > * { display: block; }
+.pickText small { margin-top: 4px; font-weight: 400; color: var(--sub); }
+.pickRow input[type=checkbox] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  border: 1px solid var(--muted);
+  border-radius: 5px;
+  background: transparent;
+  display: grid;
+  place-content: center;
+  padding: 0;
+}
+.pickRow input[type=checkbox]:checked { border-color: var(--blue); background: var(--blue); }
+.pickRow input[type=checkbox]::before { display: none; }
+.pickRow input[type=checkbox]:checked::before {
+  display: block;
+  width: 8px;
+  height: 4px;
+  border-left: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.pickFormat { gap: 16px; margin-top: 16px; }
+#popup .pickFormat p { font-size: 11px; margin-top: 4px; }
+#popup .pickFormat select { width: 162px; margin: 0; flex: none; }
+.picker .actions { margin-top: 18px; }
+.picker .actions .plain { min-width: auto; padding-left: 0; }
+.scanError { color: var(--amber); background: var(--cream); padding: 10px; border-radius: 6px; margin-top: 12px; overflow-wrap: anywhere; }
+@media (max-height: 620px) {
+  .pickList { max-height: 34vh; }
+  .pickHead { margin-top: 6px; }
+}

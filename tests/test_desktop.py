@@ -163,9 +163,32 @@ class Desktop(unittest.TestCase):
             self.js('$("[data-action=clear]").click(); $("[data-action=confirm]").click()')
             self.wait(lambda: not mgr.list())
             self.assertEqual((root / "desktop.zip").read_bytes(), PAYLOAD)
+            playlist = [
+                dict(url=f"https://example.org/{i}", title=f"Episode {i}", media=True,
+                     group="Sample collection", artist="GrabIt", duration=125)
+                for i in range(1, 4)]
+            with patch("app.gui.inspect_media", return_value=(playlist, True, [])):
+                self.js('newDownload(); $("#url").value="https://www.youtube.com/playlist?list=PLtest"; start(Date.now()/1000 + 300)')
+                self.wait(lambda: self.js('!!$("#pickCount")'))
+                self.assertEqual(self.js('$("#pickCount").textContent'), "3 of 3 selected")
+                self.assertFalse(mgr.list())
+                self.js('popup.querySelectorAll("[data-pick]")[1].click()')
+                self.assertEqual(self.js('$("[data-action=togglePicks]").textContent'), "Select all")
+                self.js('$("#reviewQuality").value="audio"; $("[data-action=confirmPicks]").click()')
+                self.wait(lambda: self.js('!popup.open && scheduled.length === 2'))
+                self.assertEqual({d.url for d in mgr.list()}, {playlist[0]["url"], playlist[2]["url"]})
+                for job in mgr.list():
+                    self.assertEqual(job.meta["quality"], "audio")
+                    mgr.remove(job.id)
             self.js('newDownload(true)')
             self.js(f'$("#url").value="{url}\\n{url}"; detect(); $("[data-action=queue]").click()')
             self.js('$("#delay").value=300; $("[data-action=queue]").click()')
+            self.wait(lambda: self.js('!!$("#pickCount")'))
+            self.assertFalse(mgr.list())
+            self.assertEqual(self.js('$("[data-action=togglePicks]").textContent'), "Deselect all")
+            self.js('$("[data-action=togglePicks]").click()')
+            self.assertTrue(self.js('$("[data-action=confirmPicks]").disabled'))
+            self.js('$("[data-action=togglePicks]").click(); $("[data-action=confirmPicks]").click()')
             self.wait(lambda: self.js('page==="scheduled" && scheduled.length===2'))
             self.assertEqual(mgr.slots_in_use, 0)
             self.js('$(".job [data-action=start_now]").click()')

@@ -92,9 +92,13 @@ After upgrading, reload the unpacked extension in Chrome or Edge and refresh ope
 
 **Clearing completed history keeps your files.** Deleting a file from **All files** removes it from disk after confirmation. **Size verified** means the file’s current size matches the recorded byte count. It does not check the file contents.
 
-### Batch downloads and scheduling
+### Playlists, batches and scheduling
 
-Press **Ctrl+N**, select **Batch URLs**, and paste one link per line. Choose a destination, thread count, and speed limit. Select **Add to queue**, choose the next available slot, a delay, or a specific date and time, then confirm the queue.
+Paste a supported playlist link into **Single URL** and start or schedule it to review the entries. All available items start checked. Clear individual checkboxes or use **Deselect all**, then **Select all** to restore the full list. Only confirmed items enter the queue. Radio mixes are limited to the first 100 entries.
+
+Choose MP3 for audio or a video quality for the selected media. GrabIt embeds available thumbnails in MP3 and compatible video files such as MP4 and MKV. Artwork display depends on your player.
+
+Press **Ctrl+N**, select **Batch URLs**, and paste one link per line. Choose a destination, thread count, and speed limit. Select **Add to queue**, choose the next available slot, a delay, or a specific date and time, then review and confirm the selected items. You can mix playlists and direct links in one batch.
 
 GrabIt must be running when a scheduled download starts. If the PC is off or GrabIt has quit, overdue jobs start the next time GrabIt runs. **Settings → Scheduler** sets the default delay. Under **When finished**, choose to do nothing, show completed downloads, or open the folder.
 

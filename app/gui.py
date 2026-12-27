@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QMainWindow, QMenu,
 
 from . import browsers, platforms, settings
 from .api_server import looks_like_media, probe_url
+from .ytdlp import inspect_media
 from .engine import State, guess_filename, MAX_CONNECTIONS
 from .version import __version__, LINUX_PACKAGE, PREVIEW
 from .updater import Updater
@@ -78,6 +79,8 @@ class Bridge(QObject):
         self.last_scan = self.last_save = self.last_sample = 0
         self.speeds = []
         self.previous = None
+        self.ready = False
+        self.scan_id = None
 
     def open_folder(self, folder):
         directory = Path(folder)
@@ -169,6 +172,33 @@ class Bridge(QObject):
             self.previous = state
             self.changed.emit(state)
 
+    def inspect_links(self, request):
+        items, errors, notices, collection = [], [], [], False
+        for url in request["urls"]:
+            if request["id"] != self.scan_id:
+                return
+            try:
+                parsed = urlparse(url)
+                if parsed.scheme not in ("http", "https") or not parsed.hostname:
+                    raise ValueError("Invalid link")
+                media = request.get("mediaPage") or looks_like_media(url)
+                if media and not parsed.path.lower().endswith((".m3u8", ".mpd")):
+                    entries, playlist, warnings = inspect_media(url)
+                    notices.extend(warnings)
+                    collection |= playlist
+                    if not entries:
+                        raise ValueError("No available entries")
+                else:
+                    entries = [dict(url=url, media=bool(media))]
+                for entry in entries:
+                    entry["title"] = entry.get("title") or guess_filename(entry["url"])
+                items.extend(entries)
+            except Exception:
+                errors.append(url)
+        if request["id"] == self.scan_id:
+            self.result.emit(json.dumps(dict(review=request["id"], items=items,
+                                             errors=errors, notices=notices, playlist=collection)))
+
     def probe(self, url):
         try:
             info = (dict(media=True, filename=guess_filename(url)) if looks_like_media(url)
@@ -213,6 +243,12 @@ class Bridge(QObject):
         mgr = self.mgr
         if action == "ready":
             self.previous = None
+            self.ready = True
+        elif action == "inspectLinks":
+            self.scan_id = x["id"]
+            threading.Thread(target=self.inspect_links, args=(x,), daemon=True).start()
+        elif action == "cancelScan":
+            self.scan_id = None
         elif action in ("checkUpdate", "installUpdate"):
             if self.updater is None:
                 raise ValueError("In-app updates are unavailable on this platform.")
@@ -255,17 +291,24 @@ class Bridge(QObject):
             if urlparse(x).scheme in ("http", "https"):
                 threading.Thread(target=self.probe, args=(x,), daemon=True).start()
         elif action == "add":
-            for url in x["urls"]:
+            for item in x["items"]:
+                url = item["url"]
                 parsed = urlparse(url)
                 if parsed.scheme not in ("http", "https") or not parsed.hostname:
                     raise ValueError("Enter a valid HTTP or HTTPS link on each line.")
             dest = Path(x["dest"] or mgr.dest_dir).absolute()
             dest.mkdir(parents=True, exist_ok=True)
-            for url in x["urls"]:
+            for item in x["items"]:
+                url = item["url"]
                 meta = dict(speed_limit=x["limit"] * 1024**2, seg_count=x["threads"],
                             start_at=x["at"], quality=x["quality"])
+                if item["media"]:
+                    meta["reviewed"] = True
+                if item.get("position"):
+                    meta["position"] = int(item["position"])
                 mgr.add(url, dest_dir=str(dest), meta=meta,
-                        kind="media" if x.get("mediaPage") or looks_like_media(url) else "file")
+                        filename=item["title"] if item["media"] else "",
+                        kind="media" if item["media"] else "file")
             self.result.emit(json.dumps(dict(page="scheduled" if x["at"] > time.time() else "downloads",
                                              added=True)))
         elif action == "clear":

@@ -90,6 +90,7 @@ class ApiServer:
         self._thread: threading.Thread | None = None
         self.rate = RateLimiter()
         self.browsers = Connections()
+        self.review_link = None
 
     # ---------- lifecycle ----------
 
@@ -289,6 +290,10 @@ def _make_handler(api: ApiServer):
                     kind = "media" if looks_like_media(url) else "file"
                 dest = data.get("dest") or str(api.mgr.dest_dir)
                 meta = {"source": self.headers.get("Origin") or "local-api"}
+                if kind == "media" and api.review_link and looks_like_media(url):
+                    api.review_link(dict(url=url, dest=dest, quality=data.get("quality") or "best"))
+                    self._json({"ok": True, "review": True})
+                    return
                 if kind == "media":
                     dl = api.media.add(url, quality=data.get("quality", "best"),
                                        dest_dir=dest,

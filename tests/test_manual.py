@@ -39,3 +39,9 @@ class ManualDownloadTests(unittest.TestCase):
             self.assertEqual(manager.add.call_args.kwargs["meta"]["source"], origin)
             self.assertEqual(submit("add", dict(manual, kind="media")).status_code, 200)
             media.add.assert_called_once()
+            api.review_link = Mock()
+            response = submit("add", dict(manual, kind="media", quality="audio",
+                                          url="https://www.youtube.com/playlist?list=PLtest"))
+            self.assertTrue(response.json()["review"])
+            self.assertEqual(api.review_link.call_args.args[0]["quality"], "audio")
+            media.add.assert_called_once()

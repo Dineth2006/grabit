@@ -1,5 +1,12 @@
 """Exercise the real yt-dlp runtime lookup without depending on YouTube."""
 import os
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import subprocess
+from threading import Thread
+
+from mutagen.id3 import ID3
+from mutagen.mp4 import MP4
 from pathlib import Path
 import tempfile
 import unittest
@@ -9,10 +16,71 @@ import yt_dlp
 from yt_dlp_ejs.yt import solver
 
 from app.engine import Download, State
-from app.ytdlp import MediaManager, media_template
+from app.ytdlp import MediaManager, media_template, inspect_media, ffmpeg_exe
 
 
 class MediaTests(unittest.TestCase):
+    def test_playlist_metadata_and_positions(self):
+        url = "https://example.org/playlist"
+        def inspect(ydl, link, download):
+            self.assertFalse(download)
+            self.assertFalse(ydl.params["noplaylist"])
+            return {"title": "Example", "entries": [
+                {"_type": "url", "title": "One", "url": "https://example.org/one"},
+                None, {"availability": "private"},
+                {"title": "Four", "url": "https://cdn.example.org/temporary"}]}
+        with patch.object(yt_dlp.YoutubeDL, "extract_info", inspect):
+            items, playlist, notices = inspect_media(url)
+        self.assertIn("2 unavailable", notices[0])
+        self.assertTrue(playlist)
+        self.assertEqual([i["title"] for i in items], ["One", "Four"])
+        self.assertEqual(items[0]["url"], "https://example.org/one")
+        self.assertEqual((items[1]["url"], items[1]["position"]), (url, 4))
+
+    def test_embedded_artwork_on_local_media(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        # One silent clip, served locally with the application's own icon.
+        clip = folder / "source.mp4"
+        subprocess.run([ffmpeg_exe(), "-loglevel", "error", "-f", "lavfi", "-i",
+                        "color=black:s=64x64", "-f", "lavfi", "-i", "anullsrc",
+                        "-t", "1", "-c:v", "libx264", "-c:a", "aac", str(clip)], check=True)
+        art = (Path(__file__).resolve().parents[1] / "assets/grabit.png").read_bytes()
+        (folder / "cover.png").write_bytes(art)
+        server = self.enterContext(ThreadingHTTPServer(
+            ("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(folder))))
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        base = f"http://127.0.0.1:{server.server_port}/"
+
+        def extract(ydl, url, download):
+            info = dict(id="local", title="Silent clip", url=base + "source.mp4",
+                        ext="mp4", thumbnail=base + "cover.png", extractor="test",
+                        extractor_key="Test", webpage_url=url)
+            if url == base + "collection":
+                info = dict(info, _type="playlist", entries=[
+                    dict(info, title=f"Clip {i}", id=str(i)) for i in (1, 2, 3)])
+            return ydl.process_ie_result(info, download=download)
+
+        with patch.object(yt_dlp.YoutubeDL, "extract_info", extract):
+            for quality in ("audio", "best"):
+                job = Download(quality, base, "sample", str(folder), kind="media")
+                MediaManager(folder)._run(job, quality)
+                self.assertEqual(job.state, State.FINISHED, job.error)
+                if quality == "audio":
+                    self.assertEqual(job.path.suffix, ".mp3")
+                    self.assertEqual(ID3(job.path).getall("APIC")[0].data, art)
+                else:
+                    self.assertEqual(MP4(job.path)["covr"][0], art)
+                self.assertFalse((folder / quality).exists())
+
+            previous = set(folder.glob("*.mp4"))
+            job = Download("pick", base + "collection", "sample", str(folder),
+                           kind="media", meta={"position": 2})
+            MediaManager(folder)._run(job, "best")
+            self.assertEqual(job.state, State.FINISHED, job.error)
+            self.assertIn("Clip 2", job.filename)
+            self.assertEqual(set(folder.glob("*.mp4")) - previous, {job.path})
+
     def test_signed_cdn_names_and_long_titles(self):
         folder = Path.cwd() / "Downloads" / "100% complete" / "78694d90fcd8"
         cdn = "https://scontent.example.cdninstagram.com/" + "a" * 110 + ".mp4?token=private"

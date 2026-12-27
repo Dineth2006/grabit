@@ -10,10 +10,11 @@ import os
 import time
 from pathlib import Path
 from typing import Callable, Optional
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import yt_dlp
 from yt_dlp.utils import DownloadCancelled
+from yt_dlp.postprocessor.embedthumbnail import EmbedThumbnailPP
 
 from .engine import Download, State, finish_file, MAX_SEGMENTS
 
@@ -94,6 +95,59 @@ def media_template(job_dir: Path, url: str) -> str:
     return str(job_dir).replace("%", "%%") + os.sep + "%(playlist_index&{} - |)s" + stem + ".%(ext)s"
 
 
+class CoverArt(EmbedThumbnailPP):
+    """Run after conversion. A broken thumbnail must not discard playable media."""
+    def run(self, info):
+        if info.get("ext") in ("mp3", "mp4", "m4v", "mov", "mkv", "m4a"):
+            try:
+                return super().run(info)
+            except DownloadCancelled:
+                raise
+            except Exception as error:
+                self.report_warning(f"Could not embed cover: {error}")
+        return [t["filepath"] for t in info.get("thumbnails") or [] if t.get("filepath")], info
+
+
+def inspect_media(url):
+    """Read metadata only. Retain stable item links, never temporary stream URLs."""
+    options = dict(extract_flat="in_playlist", skip_download=True, quiet=True,
+                   no_warnings=True, socket_timeout=12, retries=1, extractor_retries=1,
+                   js_runtimes=media_runtimes(), noplaylist=False)
+    # Radio mixes can generate more entries indefinitely.
+    if parse_qs(urlparse(url).query).get("list", [""])[0].startswith("RD"):
+        options["playlistend"] = 100
+    with yt_dlp.YoutubeDL(options) as ydl:
+        info = ydl.extract_info(url, download=False)
+    if not info:
+        raise ValueError("No media found")
+    if "entries" not in info:
+        return [dict(url=url, title=info.get("title"), media=True)], False, []
+    items = []
+    entries = list(info["entries"] or [])
+    for index, entry in enumerate(entries, 1):
+        if not entry or entry.get("availability") in ("private", "needs_auth", "premium_only", "subscriber_only"):
+            continue
+        link = entry.get("url") if entry.get("_type") in ("url", "url_transparent") else None
+        item = dict(media=True, group=info.get("title") or "Playlist",
+                    title=entry.get("title") or f"Item {index}",
+                    artist=entry.get("artist") or entry.get("uploader") or "",
+                    duration=entry.get("duration"))
+        if link and link != url and urlparse(link).scheme in ("http", "https"):
+            item["url"] = link
+        else:
+            # Carousels and some playlists expose entries only by source position.
+            item.update(url=url, position=entry.get("playlist_index") or index)
+        items.append(item)
+    notices = []
+    unavailable = len(entries) - len(items)
+    if unavailable:
+        notices.append(f"Skipped {unavailable} unavailable playlist " +
+                       ("item." if unavailable == 1 else "items."))
+    if options.get("playlistend") and len(entries) >= options["playlistend"]:
+        notices.append("Radio mixes are limited to the first 100 items.")
+    return items, True, notices
+
+
 class MediaManager:
     def __init__(self, dest_dir: str = "downloads",
                  on_update: Optional[Callable[[Download], None]] = None):
@@ -168,7 +222,8 @@ class MediaManager:
             # Record actual final files after conversion or merging, including carousels.
             "post_hooks": [outputs.append],
             "updatetime": False,
-            "noplaylist": True,
+            "noplaylist": not dl.meta.get("position"),
+            "writethumbnail": bool(ff),
             "quiet": True,
             "ratelimit": dl.meta.get("speed_limit") or None,
             "no_warnings": True,
@@ -181,6 +236,11 @@ class MediaManager:
             "progress_hooks": [hook],
             "windowsfilenames": os.name == "nt",
         }
+        if dl.meta.get("position"):
+            opts["playlist_items"] = str(int(dl.meta["position"]))
+        elif dl.meta.get("reviewed"):
+            # A selected URL may redirect to another collection at download time.
+            opts["playlist_items"] = "1"
         if ff:
             opts["ffmpeg_location"] = ff
         if not audio_only:
@@ -198,6 +258,8 @@ class MediaManager:
             job_dir.mkdir(parents=True, exist_ok=True)
             opts["outtmpl"] = media_template(job_dir, dl.url)
             with yt_dlp.YoutubeDL(opts) as ydl:
+                if ff:
+                    ydl.add_post_processor(CoverArt(ydl))
                 info = ydl.extract_info(dl.url, download=True)
                 if info and info.get("_type") == "playlist":
                     dl.meta["entries"] = len(info.get("entries") or [])
