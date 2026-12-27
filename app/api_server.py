@@ -10,6 +10,7 @@ import os
 import socket
 import threading
 import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -91,6 +92,32 @@ class ApiServer:
         self.rate = RateLimiter()
         self.browsers = Connections()
         self.review_link = None
+        self._reviews = {}
+        self._review_lock = threading.Lock()
+
+    def request_review(self, url, dest, quality):
+        with self._review_lock:
+            if any(row["url"] == url for row in self._reviews.values()):
+                return False
+            key = uuid.uuid4().hex
+            self._reviews[key] = dict(url=url, state="waiting", created=time.time())
+        try:
+            self.review_link(dict(url=url, dest=dest, quality=quality, reviewId=key))
+        except Exception:
+            self.review_state(key, "closed")
+            raise
+        return True
+
+    def review_state(self, key, state):
+        with self._review_lock:
+            if state == "closed":
+                self._reviews.pop(key, None)
+            elif key in self._reviews and state in ("checking", "choosing", "unavailable"):
+                self._reviews[key]["state"] = state
+
+    def reviews(self):
+        with self._review_lock:
+            return [row.copy() for row in self._reviews.values()]
 
     # ---------- lifecycle ----------
 
@@ -233,7 +260,7 @@ def _make_handler(api: ApiServer):
             elif p == "/api/health":
                 self._json({"ok": True})
             elif p == "/api/list":
-                self._json({"ok": True, "theme": settings.load()["theme"],
+                self._json({"ok": True, "theme": settings.load()["theme"], "reviews": api.reviews(),
                             "threads": api.mgr.max_seg, "version": __version__, "downloads": [
                     d.to_dict() for d in api.mgr.list()]})
             elif p == "/api/probe":
@@ -291,8 +318,8 @@ def _make_handler(api: ApiServer):
                 dest = data.get("dest") or str(api.mgr.dest_dir)
                 meta = {"source": self.headers.get("Origin") or "local-api"}
                 if kind == "media" and api.review_link and looks_like_media(url):
-                    api.review_link(dict(url=url, dest=dest, quality=data.get("quality") or "best"))
-                    self._json({"ok": True, "review": True})
+                    accepted = api.request_review(url, dest, data.get("quality") or "best")
+                    self._json({"ok": True, "review": True, "duplicate": not accepted})
                     return
                 if kind == "media":
                     dl = api.media.add(url, quality=data.get("quality", "best"),

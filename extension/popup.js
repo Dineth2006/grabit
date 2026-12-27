@@ -51,6 +51,10 @@ function applyTheme(theme) {
 // ---------- jobs ----------
 
 const RANK = {
+  waiting: -1,
+  checking: -1,
+  choosing: -1,
+  unavailable: -1,
   running: 0,
   pending: 1,
   paused: 2,
@@ -59,8 +63,18 @@ const RANK = {
   cancelled: 5,
 };
 
+let submitting = null, reviews = [], downloads = [], refreshId = 0;
+const startLabel = $("add").textContent;
+function updateStart() {
+  const pending = reviews.find(row => row.url === $("url").value.trim());
+  $("add").disabled = !!(submitting || pending);
+  $("add").textContent = submitting ? "Checking link…" : pending ? "Already in GrabIt" : startLabel;
+}
+
 async function refreshJobs() {
+  const id = ++refreshId;
   const j = await send({ type: "list" }).catch(() => null);
+  if (id !== refreshId) return;
   const box = $("jobs");
   const online = !!j?.ok;
   $("state").textContent = online ? "Connected" : "App offline";
@@ -68,16 +82,28 @@ async function refreshJobs() {
   $("threads").textContent = j?.threads ? j.threads + " threads per file" : "";
   if (j?.theme) {
     applyTheme(j.theme);
-    if ((await chrome.storage.local.get("theme")).theme !== j.theme)
+    const saved = await chrome.storage.local.get("theme");
+    if (id !== refreshId) return;
+    if (saved.theme !== j.theme)
       chrome.storage.local.set({ theme: j.theme });
   }
-  if (!online) {
+  reviews = j?.reviews || [];
+  downloads = j?.downloads || [];
+  updateStart();
+  if (!online && !submitting) {
     $("jcount").textContent = "";
     box.innerHTML =
       '<div class="empty">Open GrabIt on your desktop to connect.</div>';
     return;
   }
-  const dl = (j && j.ok && j.downloads) || [];
+  renderJobs();
+}
+
+function renderJobs() {
+  const box = $("jobs");
+  const dl = [...reviews, ...downloads];
+  if (submitting && !dl.some(d => d.url === submitting.url && RANK[d.state] <= 1))
+    dl.unshift(submitting);
   $("jcount").textContent = dl.length ? `${dl.length} in list` : "";
   if (!dl.length) {
     box.innerHTML =
@@ -92,6 +118,22 @@ async function refreshJobs() {
   box.innerHTML = sorted
     .slice(0, 12)
     .map((d) => {
+      const phase = {
+        waiting: "Waiting for GrabIt",
+        checking: "Checking download info…",
+        choosing: "Waiting for your selection",
+        unavailable: "No available items",
+      }[d.state];
+      const preparing = d.state === "running" && !d.done && !d.speed;
+      if (phase || preparing) {
+        const busy = preparing || d.state === "checking";
+        const name = esc(d.filename || d.url);
+        return `<div class="job ${busy ? "checking" : "waiting"}">
+          <div class="top"><span class="n" title="${name}">${name}</span></div>
+          <div class="bar"><i></i></div>
+          <div class="meta"><span>${phase || "Preparing download…"}</span>
+          <span class="st">${busy ? "" : "Open GrabIt"}</span></div></div>`;
+      }
       const pct = Math.round((d.progress || 0) * 100);
       const stCls =
         { running: "run", paused: "pau", finished: "fin", error: "err" }[
@@ -182,11 +224,15 @@ async function init() {
   if (tabUrl) $("url").value = tabUrl;
 
   const start = async (event) => {
-    if (!event.isTrusted || event.repeat) return;
+    if (!event.isTrusted || event.repeat || $("add").disabled) return;
     const url = $("url").value.trim();
     if (!/^https?:\/\//i.test(url) || !$("url").validity.valid)
       return toast("Enter an HTTP or HTTPS link", false);
     const quality = $("quality").value || undefined;
+    submitting = {url, state: "checking", created: Date.now() / 1000};
+    updateStart();
+    renderJobs();
+    $("jobs").scrollTop = 0;
     let source;
     if (url === tabUrl && /(^|\.)instagram\.com$/i.test(new URL(url).hostname)) {
       source = await chrome.tabs.sendMessage(tabId, {
@@ -202,19 +248,21 @@ async function init() {
       referer: url === tabUrl ? tabUrl : "",
     });
     if (res && res.ok) {
-      toast(res.review ? "Checking links in GrabIt" : "Sent to GrabIt", true);
-      $("url").value = "";
-      refreshJobs();
+      toast(res.duplicate ? "Already waiting in GrabIt" : res.review ? "Checking links in GrabIt" : "Sent to GrabIt", true);
+      if ($("url").value.trim() === url) $("url").value = "";
     } else {
       toast("✗ " + ((res && res.error) || "failed to reach GrabIt"), false);
     }
+    submitting = null;
+    await refreshJobs();
   };
+  $("url").addEventListener("input", updateStart);
   $("add").onclick = start;
   $("url").addEventListener("keydown", (e) => {
     if (e.key === "Enter") start(e);
   });
 
   refreshJobs();
-  setInterval(refreshJobs, 2500);
+  setInterval(refreshJobs, 1200);
 }
 init();

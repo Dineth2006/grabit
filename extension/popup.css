@@ -211,6 +211,17 @@ footer {
 .job.running:first-child {
   background: var(--tint);
 }
+.job.checking { background: var(--tint); color: var(--accent); }
+.job.waiting { background: var(--cream); color: var(--amber); }
+.job.checking .n, .job.waiting .n { color: var(--text); }
+.job.checking .bar { overflow: hidden; }
+.job.checking .bar i { width: 35%; animation: checking 1.3s ease-in-out infinite alternate; }
+.job.waiting .bar i { width: 100%; opacity: .55; }
+@keyframes checking { to { transform: translateX(186%); } }
+@media (prefers-reduced-motion: reduce) {
+  .job.checking .bar i { animation: none; }
+}
+.go:disabled { opacity: .7; cursor: default; }
 .n {
   font-weight: 500;
   overflow: hidden;

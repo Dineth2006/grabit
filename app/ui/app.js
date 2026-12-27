@@ -885,11 +885,14 @@ function detected(url, info) {
           "</span> This server supports multi-threaded downloads."
         : "This server will use one connection.";
 }
+function reviewState(state) {
+  if (review?.externalId) send("reviewState", {id: review.externalId, state});
+}
 function start(at = 0, external = null) {
   if (review || !urls().length) return;
   clearTimeout(probeTimer);
   review = {
-    id: ++nextScan, urls: urls(), dest: external?.dest || $("#dest").value,
+    id: ++nextScan, externalId: external?.reviewId, urls: urls(), dest: external?.dest || $("#dest").value,
     threads: +$("#count").value, limit: +$("#speed").value, at,
     mediaPage: !!external || $("#pageMode")?.value === "media",
     quality: external?.quality || $("#quality")?.value || "best",
@@ -899,6 +902,7 @@ function start(at = 0, external = null) {
   popup.className = "picker";
   popup.innerHTML = `<div class="scanLinks flex">${icon("search", 23)}<div><h2>Checking links</h2>
     <p>Looking for playlists and available items\u2026</p></div>${btn("dismiss", "Cancel")}</div>`;
+  reviewState("checking");
   send("inspectLinks", {id: review.id, urls: review.urls, mediaPage: review.mediaPage});
 }
 function submitSelection(items) {
@@ -913,6 +917,7 @@ function showReview(result) {
   if (!batch && !playlist && !errors.length && items.length === 1)
     return submitSelection(items);
   review.items = items;
+  reviewState(items.length ? "choosing" : "unavailable");
   const media = items.some(item => item.media);
   const title = playlist && review.urls.length === 1 ? "Choose playlist items" : "Review downloads";
   const rows = items.map((item, i) => {
@@ -1022,6 +1027,7 @@ document.addEventListener("click", (event) => {
       start();
       break;
     case "editLinks":
+      reviewState("closed");
       popup.className = "new";
       popup.replaceChildren(review.form);
       review = null;
@@ -1166,6 +1172,7 @@ popup.onclose = () => {
   // A close event may be delivered after another dialog has opened.
   if (popup.open) return;
   clearTimeout(probeTimer);
+  reviewState("closed");
   if (review) send("cancelScan");
   review = null;
   popup.replaceChildren();

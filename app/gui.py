@@ -244,6 +244,8 @@ class Bridge(QObject):
         if action == "ready":
             self.previous = None
             self.ready = True
+        elif action == "reviewState" and self.win.api:
+            self.win.api.review_state(x["id"], x["state"])
         elif action == "inspectLinks":
             self.scan_id = x["id"]
             threading.Thread(target=self.inspect_links, args=(x,), daemon=True).start()

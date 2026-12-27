@@ -19,6 +19,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from app import platforms, settings
+from app.api_server import ApiServer
 from app.engine import DownloadManager
 from app.gui import GrabItWindow
 from app.ytdlp import MediaManager
@@ -168,6 +169,14 @@ class Desktop(unittest.TestCase):
                      group="Sample collection", artist="GrabIt", duration=125)
                 for i in range(1, 4)]
             with patch("app.gui.inspect_media", return_value=(playlist, True, [])):
+                api = self.window.api = ApiServer(mgr, media)
+                api.review_link = lambda link: self.window.bridge.result.emit(json.dumps({"browserLink": link}))
+                api.request_review("https://www.youtube.com/playlist?list=PLtest", folder, "audio")
+                self.wait(lambda: api.reviews()[0]["state"] == "choosing")
+                self.assertEqual(self.js('$("#reviewQuality").value'), "audio")
+                self.js('popup.close()')
+                self.wait(lambda: not api.reviews())
+                self.assertFalse(mgr.list())
                 self.js('newDownload(); $("#url").value="https://www.youtube.com/playlist?list=PLtest"; start(Date.now()/1000 + 300)')
                 self.wait(lambda: self.js('!!$("#pickCount")'))
                 self.assertEqual(self.js('$("#pickCount").textContent'), "3 of 3 selected")

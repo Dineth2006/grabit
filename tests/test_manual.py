@@ -44,4 +44,18 @@ class ManualDownloadTests(unittest.TestCase):
                                           url="https://www.youtube.com/playlist?list=PLtest"))
             self.assertTrue(response.json()["review"])
             self.assertEqual(api.review_link.call_args.args[0]["quality"], "audio")
+            link = api.review_link.call_args.args[0]
+            duplicate = submit("add", dict(manual, kind="media", url=link["url"]))
+            self.assertTrue(duplicate.json()["duplicate"])
+            api.review_link.assert_called_once()
+            manager.list.return_value = []
+            manager.max_seg = 16
+            for state in ("checking", "choosing"):
+                api.review_state(link["reviewId"], state)
+                result = requests.get(f"http://127.0.0.1:{port}/api/list", timeout=3).json()
+                self.assertEqual(result["reviews"][0]["state"], state)
+                self.assertEqual(result["downloads"], [])
+            api.review_state(link["reviewId"], "closed")
+            self.assertFalse(api.reviews())
+            self.assertTrue(api.request_review(link["url"], folder, "best"))
             media.add.assert_called_once()
