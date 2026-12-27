@@ -1,4 +1,7 @@
-param([string]$Python = ".\.venv\Scripts\python.exe")
+param(
+    [string]$Python = ".\.venv\Scripts\python.exe",
+    [ValidateSet("All","App","Installer")][string]$Stage = "All"
+)
 $ErrorActionPreference = "Stop"
 Set-Location "$PSScriptRoot\.."
 
@@ -30,24 +33,28 @@ $compiler = @(
     (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source
 ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
 if (!$compiler) { throw 'Install Inno Setup 6.7 or newer first.' }
-foreach ($file in (Get-ChildItem extension/*.js,app/ui/*.js)) {
-    & node --check $file.FullName
-    if ($LASTEXITCODE) { throw "Syntax check failed for $file" }
+if ($Stage -ne "Installer") {
+    foreach ($file in (Get-ChildItem extension/*.js,app/ui/*.js)) {
+        & node --check $file.FullName
+        if ($LASTEXITCODE) { throw "Syntax check failed for $file" }
+    }
+    foreach ($test in (Get-ChildItem tests/*.cjs)) {
+        & node $test.FullName
+        if ($LASTEXITCODE) { throw "Extension checks failed: $test" }
+    }
+    Invoke-PythonStep -m unittest discover -s tests -v
+    Invoke-PythonStep -m tools.release package
+    Invoke-PythonStep -m tools.notices
+    Invoke-PythonStep -m PyInstaller --noconfirm --distpath build/release/dist --workpath build/release/work GrabIt.spec
+    Set-GrabItPublisherSignature "build/release/dist/GrabIt/GrabIt.exe"
 }
-foreach ($test in (Get-ChildItem tests/*.cjs)) {
-    & node $test.FullName
-    if ($LASTEXITCODE) { throw "Extension checks failed: $test" }
-}
-Invoke-PythonStep -m unittest discover -s tests -v
-Invoke-PythonStep -m tools.release package
-Invoke-PythonStep -m PyInstaller --noconfirm --distpath build/release/dist --workpath build/release/work GrabIt.spec
-Set-GrabItPublisherSignature "build/release/dist/GrabIt/GrabIt.exe"
+if ($Stage -eq "App") { return }
 & $compiler /Qp "/DMyAppVersion=$version" "/DMyAppAuthor=$author" installer.iss
 if ($LASTEXITCODE) { throw 'Installer compilation failed.' }
 foreach ($file in @("build/release/dist/GrabIt/GrabIt.exe", "output/$version/GrabIt-Setup-$version.exe")) {
     $info = (Get-Item -LiteralPath $file).VersionInfo
     # Inno Setup pads version strings with spaces in the PE resource.
-    if ($info.CompanyName.TrimEnd() -cne $author -or $info.ProductName.TrimEnd() -cne "GrabIt") {
+    if ($info.CompanyName.TrimEnd() -cne $author -or $info.ProductName.TrimEnd() -cne "GrabIt" -or $info.ProductVersion.TrimEnd() -cne $version) {
         throw "Unexpected publisher or product metadata in $file"
     }
 }

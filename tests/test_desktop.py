@@ -129,6 +129,7 @@ class Desktop(unittest.TestCase):
                              self.window.tray is not None)
             self.js('section="About GrabIt"; showSettings()')
             self.assertIn(AUTHOR, self.js('$("#settings").textContent'))
+            self.assertIn("GPL-3.0-only", self.js('$("#settings").textContent'))
             if platforms.WINDOWS or self.window.bridge.updater is not None:
                 offer = {"version": "99.0.0", "size": 1000}
                 with patch("app.updater.fetch_manifest", return_value=offer), \

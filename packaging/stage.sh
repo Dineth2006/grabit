@@ -13,11 +13,13 @@ mkdir -p "$dest"/{app/platforms,assets,extension}
 # Omit developer headers, npm and pip command wrappers from the runtime.
 rm -rf /stage/grabit/vendor/bin /stage/grabit/vendor/nodejs_wheel/{include,lib,share}
 rm -f /stage/grabit/vendor/nodejs_wheel/bin/{npm,npx,corepack}
+install -m644 LICENSE THIRD_PARTY_NOTICES.md "$dest/"
 install -m644 app/*.py "$dest/app/"
 install -m644 app/platforms/*.py "$dest/app/platforms/"
 cp -R app/fonts app/ui "$dest/app/"
 find "$dest/app" -type f -exec chmod 644 {} +
 install -m644 assets/grabit.png assets/Node-LICENSE.txt "$dest/assets/"
+install -m644 LICENSE THIRD_PARTY_NOTICES.md "$dest/extension/"
 install -m644 extension/*.{js,html,css,json,png,ttf,txt} "$dest/extension/"
 # Record the package format without guessing from the host distribution.
 "$python" - "$1" <<'PY'

@@ -16,6 +16,8 @@ sed '1s/python3.14/python3.13/;2c"""Use the packaged wheels and Debian standard 
 chmod 755 "$app/usr/bin/grabit"
 install -Dm644 /stage/grabit.desktop "$app/usr/share/applications/grabit.desktop"
 install -Dm644 "$app/opt/grabit/assets/grabit.png" "$app/usr/share/icons/hicolor/256x256/apps/grabit.png"
+install -Dm644 LICENSE "$app/usr/share/doc/grabit/LICENSE"
+{ printf 'GrabIt\nCopyright 2026 R.H.B.Dineth Indusara\nLicense: GPL-3.0-only (see LICENSE)\n\n'; cat THIRD_PARTY_NOTICES.md; } > "$app/usr/share/doc/grabit/copyright"
 cat > "$app/DEBIAN/control" <<EOF
 Package: grabit
 Version: $version

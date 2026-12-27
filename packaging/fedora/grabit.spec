@@ -7,7 +7,7 @@ Name: grabit
 Version: 1.4.1
 Release: 1%{?dist}
 Summary: GrabIt desktop download manager
-License: LicenseRef-GrabIt
+License: GPL-3.0-only
 URL: https://github.com/Dineth2006/grabit
 ExclusiveArch: x86_64
 AutoReqProv: no

@@ -32,6 +32,8 @@ def package():
         for name in ("background.js", "integration.js", "content.js", "content.css", "popup.js", "popup.html",
                      "popup.css", "confirm.html", "confirm.js", "manifest.json", "icon.png", "InterVariable.ttf", "OFL.txt"):
             archive.write(root / name, name)
+        for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+            archive.write(name, name)
 
 
 def signing_key(init):

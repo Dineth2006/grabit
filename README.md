@@ -12,6 +12,7 @@
   <a href="https://github.com/Dineth2006/grabit/releases/latest"><strong>Download the latest release</strong></a>
   · <a href="#connect-a-browser">Connect your browser</a>
   · <a href="#troubleshooting">Troubleshooting</a>
+  · <a href="#code-signing-policy">Code signing policy</a>
   · <a href="#development">Development</a>
 </p>
 
@@ -283,4 +284,12 @@ The [release workflow](.github/workflows/release.yml) builds Windows and Linux o
 
 [Open an issue](https://github.com/Dineth2006/grabit/issues) with your GrabIt version, Windows version, browser if relevant, steps to reproduce, and what you expected to happen. Use a public example link when possible.
 
-GrabIt uses [PySide6](https://www.qt.io/qt-for-python), [Requests](https://requests.readthedocs.io/), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/), [cryptography](https://cryptography.io/), and [Inter](extension/OFL.txt). Each dependency has its own license. This repository does not currently include a project-wide license.
+GrabIt uses [PySide6](https://www.qt.io/qt-for-python), [Requests](https://requests.readthedocs.io/), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/), [cryptography](https://cryptography.io/), and [Inter](extension/OFL.txt). Each dependency has its own license. See [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## License
+
+Copyright 2026 R.H.B.Dineth Indusara. GrabIt's original desktop, extension and build code is free software under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only), without warranty. Bundled components retain their own licenses. For source matching a release, open its tag on the [releases page](https://github.com/Dineth2006/grabit/releases) and download the source archive.
+
+## Code signing policy
+
+Windows signing through SignPath is proposed and pending approval. The current public Windows release is unsigned. See the [code signing policy](docs/CODE_SIGNING.md) for roles, privacy and verification details.

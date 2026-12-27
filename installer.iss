@@ -58,6 +58,15 @@ ButtonFinish=&Done
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
+Source: "LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "extension\OFL.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "assets\Node-LICENSE.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "build\release\licenses\dependency-notices.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "build\release\licenses\versions.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "build\release\licenses\Python-LICENSE.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "LICENSE"; DestDir: "{app}\extension"; Flags: ignoreversion
+Source: "THIRD_PARTY_NOTICES.md"; DestDir: "{app}\extension"; Flags: ignoreversion
 Source: "{#AppSource}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion
 Source: "build\grabit-bundle.json"; DestDir: "{app}\extension"; Flags: ignoreversion
