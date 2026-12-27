@@ -1,6 +1,7 @@
 """Release identity shared by the desktop app, installer and updater."""
 
 __version__ = "1.4.1"
+AUTHOR = "R.H.B.Dineth Indusara"
 PREVIEW = ""
 LINUX_PACKAGE = None
 

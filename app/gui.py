@@ -25,7 +25,7 @@ from . import browsers, platforms, settings
 from .api_server import looks_like_media, probe_url
 from .ytdlp import inspect_media
 from .engine import State, guess_filename, MAX_CONNECTIONS
-from .version import __version__, LINUX_PACKAGE, PREVIEW
+from .version import AUTHOR, __version__, LINUX_PACKAGE, PREVIEW
 from .updater import Updater
 
 ROOT = Path(__file__).resolve().parent
@@ -162,7 +162,8 @@ class Bridge(QObject):
                     row["matches"] = False
             rows.append(row)
         state = json.dumps(dict(jobs=rows, files=list(self.files.values()), prefs=self.prefs, max_connections=MAX_CONNECTIONS,
-                                storage=storage, dark=dark, version=__version__, preview=PREVIEW, speeds=self.speeds,
+                                storage=storage, dark=dark, version=__version__, author=AUTHOR,
+                                preview=PREVIEW, speeds=self.speeds,
                                 maximized=self.win.isMaximized(), windows=platforms.WINDOWS,
                                 updatesAvailable=self.updater is not None, tray=self.win.tray is not None,
                                 canNotify=self.desktop_notifications or self.win.tray is not None,

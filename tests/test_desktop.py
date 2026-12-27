@@ -20,6 +20,7 @@ from PySide6.QtWidgets import QApplication
 
 from app import platforms, settings
 from app.api_server import ApiServer
+from app.version import AUTHOR
 from app.engine import DownloadManager
 from app.gui import GrabItWindow
 from app.ytdlp import MediaManager
@@ -127,6 +128,7 @@ class Desktop(unittest.TestCase):
             self.assertEqual(self.js('!!document.querySelector("[data-pref=start_minimized]")'),
                              self.window.tray is not None)
             self.js('section="About GrabIt"; showSettings()')
+            self.assertIn(AUTHOR, self.js('$("#settings").textContent'))
             if platforms.WINDOWS or self.window.bridge.updater is not None:
                 offer = {"version": "99.0.0", "size": 1000}
                 with patch("app.updater.fetch_manifest", return_value=offer), \

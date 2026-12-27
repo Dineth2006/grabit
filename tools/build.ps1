@@ -16,6 +16,10 @@ function Set-GrabItPublisherSignature([string]$File) {
 }
 
 $version = Invoke-PythonStep -c "from app.version import __version__;print(__version__)"
+$author = Invoke-PythonStep -c "from app.version import AUTHOR;print(AUTHOR)"
+if ((Get-Content -Raw extension/manifest.json | ConvertFrom-Json).author -cne $author) {
+    throw 'Extension author must match the desktop developer.'
+}
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid desktop version' }
 if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
     throw "Version must match release tag v$version"
@@ -38,8 +42,15 @@ Invoke-PythonStep -m unittest discover -s tests -v
 Invoke-PythonStep -m tools.release package
 Invoke-PythonStep -m PyInstaller --noconfirm --distpath build/release/dist --workpath build/release/work GrabIt.spec
 Set-GrabItPublisherSignature "build/release/dist/GrabIt/GrabIt.exe"
-& $compiler /Qp "/DMyAppVersion=$version" installer.iss
+& $compiler /Qp "/DMyAppVersion=$version" "/DMyAppAuthor=$author" installer.iss
 if ($LASTEXITCODE) { throw 'Installer compilation failed.' }
+foreach ($file in @("build/release/dist/GrabIt/GrabIt.exe", "output/$version/GrabIt-Setup-$version.exe")) {
+    $info = (Get-Item -LiteralPath $file).VersionInfo
+    # Inno Setup pads version strings with spaces in the PE resource.
+    if ($info.CompanyName.TrimEnd() -cne $author -or $info.ProductName.TrimEnd() -cne "GrabIt") {
+        throw "Unexpected publisher or product metadata in $file"
+    }
+}
 Set-GrabItPublisherSignature "output/$version/GrabIt-Setup-$version.exe"
 Write-Host "Built output\$version. Sign the final files before release."
 

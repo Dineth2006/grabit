@@ -766,6 +766,7 @@ function showSettings() {
     ],
     "About GrabIt": [
       `<h3>GrabIt ${state.version}${state.preview ? " " + esc(state.preview) : ""}</h3><p>Desktop download manager</p>`,
+      row("Developer", esc(state.author), "Dineth2006"),
       ...(state.updatesAvailable ? [row(
         "Check for updates automatically",
         "GrabIt will ask before downloading a new version.",

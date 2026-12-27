@@ -1,9 +1,34 @@
 # -*- mode: python ; coding: utf-8 -*-
 
 from pathlib import Path
+from runpy import run_path
+from PyInstaller.utils.win32.versioninfo import (
+    FixedFileInfo, StringFileInfo, StringStruct, StringTable,
+    VarFileInfo, VarStruct, VSVersionInfo,
+)
 from PyInstaller.utils.hooks import collect_all, copy_metadata
 import nodejs_wheel
 from PyInstaller.utils.hooks import collect_delvewheel_libs_directory
+
+identity = run_path(str(Path(SPECPATH) / 'app/version.py'))
+version = identity['__version__']
+numbers = tuple(map(int, version.split('.'))) + (0,)
+fields = {
+    'CompanyName': identity['AUTHOR'],
+    'FileDescription': 'GrabIt Download Manager',
+    'FileVersion': version,
+    'InternalName': 'GrabIt',
+    'OriginalFilename': 'GrabIt.exe',
+    'ProductName': 'GrabIt',
+    'ProductVersion': version,
+}
+windows_version = VSVersionInfo(
+    ffi=FixedFileInfo(filevers=numbers, prodvers=numbers, fileType=1),
+    kids=[
+        StringFileInfo([StringTable('040904B0', [StringStruct(k, v) for k, v in fields.items()])]),
+        VarFileInfo([VarStruct('Translation', [1033, 1200])]),
+    ],
+)
 
 _curl_data, _curl_bins = collect_delvewheel_libs_directory("curl_cffi")
 
@@ -35,6 +60,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name='GrabIt',
+    version=windows_version,
     icon='assets/grabit.ico',
     debug=False,
     bootloader_ignore_signals=False,
