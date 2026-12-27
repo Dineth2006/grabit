@@ -1,19 +1,6 @@
-# GrabIt Linux roadmap
+# GrabIt Linux release history
 
-Target release **v1.4.0** · Branch **feature/linux-support** · Base **v1.3.1**
-
-Fedora Workstation and Fedora KDE on x86-64 come first. A friend will test the RPM on real Fedora hardware. No VM required. Stay on this branch between sessions. Keep Windows and Linux on the same engine and UI. Leave the public version and release tags alone until the release is approved.
-
-| Goal | Status |
-| --- | --- |
-| Platform paths, desktop capabilities, file handling and regression tests | Complete |
-| Launch the full Linux UI under Ubuntu WSLg and exercise media runtimes | Complete |
-| Fedora container build, RPM and tester handoff | Complete |
-| First launch, browser discovery, login startup and desktop integration | Complete |
-| Fedora hardware feedback, fixes and retesting | In progress (awaiting hardware feedback) |
-| Debian package and AppImage | Local previews built and tested |
-| Linux update verification and automated builds | Implemented locally, hosted run pending |
-| Windows and Linux release candidate, final checks and approval | RC1 in testing, approval pending |
+**v1.4.0** brings the v1.3.1 desktop features to Fedora 45, Debian 13 and portable AppImage builds on x86-64. See the [installation instructions](README.md#install-on-linux) for current downloads. The sections below record development and preview testing. Physical Fedora testing remains open.
 
 ## Cross-platform compatibility
 
@@ -47,7 +34,7 @@ For test runs, set GRABIT_DATA and GRABIT_DEST to disposable folders in Ubuntu b
 
 ## Fedora 45 preview
 
-The [Fedora build instructions](packaging/fedora/README.md) cover x86-64 packaging. Use the tester ZIP for 1.4.0~rc1-2.fc45 under output/fedora. The earlier revision exposed a stale socket after a forced stop. Linux now uses an abstract local socket, and the restart test passes.
+The [Fedora build instructions](packaging/fedora/README.md) cover x86-64 packaging. The RC1 tester archive used package revision 2. The earlier revision exposed a stale socket after a forced stop. Linux now uses an abstract local socket, and the restart test passes.
 
 - Tested in a separate Fedora 45 container with two CPUs, a 3 GiB limit and Xvfb. Confirmed install, upgrade, file integrity, second launch, recovery after termination, removal with personal data retained, and reinstall.
 - The installed package passed 28 Python tests with one Windows-only skip. Idle proportional memory measured about 466 MiB across the desktop app and WebEngine processes in one sample.
@@ -85,7 +72,7 @@ Check Settings > About GrabIt in each package. Declining an update must leave th
 
 ## Next steps
 
-Collect Fedora hardware feedback using the tester guide. Check first-run setup, display scaling, login startup, notifications, browser approval and download behavior. Retest fixes across the package formats before a public release.
+Collect Fedora hardware feedback using the tester guide. Check first-run setup, display scaling, login startup, notifications, browser approval and download behavior. Retest reported issues across package formats.
 
 ## Repeatable checks
 

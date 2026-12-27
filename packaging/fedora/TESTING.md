@@ -1,8 +1,10 @@
-# GrabIt for Fedora 45 · 1.4.0 RC1 revision 2
+# GrabIt for Fedora 45 · 1.4.0
 
 This unsigned test package is for an Intel or AMD x86-64 computer running standard Fedora 45 Workstation or KDE. It has not been tested on a physical desktop yet. If you use Silverblue, Kinoite, another atomic edition, ARM or an older Fedora release, stop here and tell the developer which edition you have.
 
 ## Before installing
+
+For the public RPM, use the [release instructions](../../README.md#install-on-linux). The checksum file and sample scripts below are for the separate tester ZIP.
 
 Allow about 2 GB of free space and internet access for Fedora dependencies. Extract the entire ZIP into a new folder. Open a terminal in that folder. Run these commands one at a time.
 
@@ -39,7 +41,7 @@ From the extracted folder run `python3.14 sample.py` as your normal user. Leave 
 3. For the optional extension checks below, paste that same URL into a normal browser window once per choice. Cancel should leave no completed file. Use browser should leave the GrabIt queue unchanged. Download with GrabIt should create just one job after approval.
 4. Keep the terminal open until you finish any scheduled tests. Press Ctrl+C to stop the sample server. Its URL expires when you stop it.
 
-## What to check in revision 2
+## Desktop and transfer checks
 
 - In Settings, switch directly to Downloads, Completed, Scheduled and All files. Check that the sidebar stays usable.
 - In General, try Windows and macOS buttons on both sides. The macOS circles should stay symbol-free on hover. Test minimize, maximize, restore and close. Reopen GrabIt to confirm it remembers your choices.

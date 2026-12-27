@@ -1,6 +1,6 @@
-# GrabIt 1.4.0 RC1 revision 2 Linux preview
+# GrabIt 1.4.0 on Debian and AppImage
 
-These unsigned x86-64 builds are for private testing. Use one format at a time. They share your GrabIt settings and queue with other Linux builds. Quit GrabIt before switching. Use a separate test account if you have important transfers.
+For public downloads see the [installation instructions](../../README.md#install-on-linux). The steps below use local x86-64 builds with checksum sidecars. Use one format at a time. They share your GrabIt settings and queue with other Linux builds. Quit GrabIt before switching. Use a separate test account if you have important transfers.
 
 ## Debian 13
 
@@ -33,9 +33,9 @@ If FUSE is unavailable, extract once in a fresh directory and keep the extracted
 ./squashfs-root/AppRun
 ```
 
-Start at login uses the AppImage path or the extracted AppRun path. Disable it before moving the file, then enable it from the new location. Settings → Browser integration opens a persistent extension copy under the XDG data directory (normally ~/.local/share/grabit/extension-1.4.0~rc1-2). Load it manually in a test profile. After a version change, select the new folder. Automatic extension updates are unavailable for unpacked installs.
+Start at login uses the AppImage path or the extracted AppRun path. Disable it before moving the file, then enable it from the new location. Settings → Browser integration opens a persistent extension copy under the XDG data directory (normally ~/.local/share/grabit/extension-1.4.0-1). Load it manually in a test profile. After a version change, select the new folder. Automatic extension updates are unavailable for unpacked installs.
 
-## What to check in revision 2
+## Desktop and transfer checks
 
 - In Settings, switch directly to Downloads, Completed, Scheduled and All files. Check that the sidebar stays usable.
 - In General, try Windows and macOS buttons on both sides. The macOS circles should stay symbol-free on hover. Test minimize, maximize, restore and close. Reopen GrabIt to confirm it remembers your choices.
@@ -58,8 +58,8 @@ docker build -t grabit-builder:debian13 packaging/debian
 docker run --rm -v "${PWD}:/src:ro" -v "${PWD}/output:/out" grabit-builder:debian13
 ```
 
-The outputs are in output/debian. Both formats use [shared staging](../stage.sh), the Fedora preview version and wheel constraints, and a separate Debian revision. Increment the revision in build.sh for changed builds. The AppImage runtime is pinned by GitHub asset ID and SHA-256. If upstream replaces the asset, supply a verified matching file through APPIMAGE_RUNTIME or review and update both pins. For offline packaging, mount the matching Python 3.13 wheels, set PIP_NO_INDEX=1 and PIP_FIND_LINKS, and provide APPIMAGE_RUNTIME inside the container.
+The outputs are in output/debian. Both formats use [shared staging](../stage.sh), the Fedora version and wheel constraints, and a separate Debian revision. Increment the revision in build.sh for changed builds. The AppImage runtime is pinned by GitHub asset ID and SHA-256. If upstream replaces the asset, supply a verified matching file through APPIMAGE_RUNTIME or review and update both pins. For offline packaging, mount the matching Python 3.13 wheels, set PIP_NO_INDEX=1 and PIP_FIND_LINKS, and provide APPIMAGE_RUNTIME inside the container.
 
 On an isolated test desktop run `python3.13 packaging/fedora/smoke.py` for the installed package or `python3 packaging/fedora/smoke.py /absolute/path/to/GrabIt.AppImage` for the portable build. The check uses a temporary profile and forcibly stops its own launches. Keep WebEngine sandboxing enabled.
 
-Before distribution, review dependency licenses, notices and source obligations, complete hardware testing and arrange package signing. These packages do not install an update feed.
+Before distribution, review dependency licenses, notices and source obligations, complete hardware testing and arrange package signing. The app checks the signed GitHub release manifest. Installation remains manual.

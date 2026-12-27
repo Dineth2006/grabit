@@ -1,7 +1,7 @@
 """Release identity shared by the desktop app, installer and updater."""
 
 __version__ = "1.4.0"
-PREVIEW = "rc1"
+PREVIEW = ""
 LINUX_PACKAGE = None
 
 

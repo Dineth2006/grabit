@@ -5,26 +5,40 @@
 <h1 align="center">GrabIt</h1>
 
 <p align="center">
-  A Windows download manager for files and media, with an optional Chrome and Edge extension.
+  A Windows and Linux download manager for files and media, with an optional Chrome and Edge extension.
 </p>
 
 <p align="center">
   <a href="https://github.com/Dineth2006/grabit/releases/latest"><strong>Download the latest release</strong></a>
-  · <a href="#connect-chrome-or-edge">Connect your browser</a>
+  · <a href="#connect-a-browser">Connect your browser</a>
   · <a href="#troubleshooting">Troubleshooting</a>
   · <a href="#development">Development</a>
 </p>
 
 GrabIt puts direct links, browser downloads, and supported media pages in one queue. Paste a batch of URLs, start them now or schedule them for later, and open any transfer to see its speed, remaining time, and progress by connection.
 
+## Install on Linux
+
+Choose one x86-64 package. Download it from the official release, quit GrabIt and open a terminal in the download folder. Review the package manager transaction before approving it.
+
+| Desktop | Download | Install and launch |
+| --- | --- | --- |
+| Fedora 45 Workstation or KDE | [RPM](https://github.com/Dineth2006/grabit/releases/download/v1.4.0/grabit-1.4.0-1.fc45.x86_64.rpm) | Run `sudo dnf install ./grabit-1.4.0-1.fc45.x86_64.rpm`, then `grabit`. |
+| Debian 13 | [DEB](https://github.com/Dineth2006/grabit/releases/download/v1.4.0/grabit_1.4.0-1_amd64.deb) | Run `sudo apt install ./grabit_1.4.0-1_amd64.deb`, then `grabit`. |
+| Compatible Linux desktops, including Ubuntu 26.04 | [AppImage](https://github.com/Dineth2006/grabit/releases/download/v1.4.0/GrabIt-1.4.0-1-x86_64.AppImage) | Save in a permanent folder, run `chmod +x GrabIt-1.4.0-1-x86_64.AppImage`, then `./GrabIt-1.4.0-1-x86_64.AppImage`. |
+
+Run the app as your normal user. The first-launch guide covers appearance, downloads, browsers and optional login startup. Reopen it in **Settings > General**. Choose **Settings > Browser integration > Open folder** to load the bundled extension. After replacing an AppImage, select its new extension folder and re-enable login startup if the path changed.
+
+The Linux files have a signed update manifest but no individual package signatures. For a manual install, compare `sha256sum` for your download with the digest on the GitHub release page. Fedora and Debian were tested in containers and Ubuntu under WSL. Physical Fedora desktop testing is still outstanding.
+
 ## Install on Windows
 
-| GrabIt v1.3.1                                                                                             | What to download                                                                                   |
+| GrabIt v1.4.0                                                                                             | What to download                                                                                   |
 | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [Windows installer](https://github.com/Dineth2006/grabit/releases/download/v1.3.1/GrabIt-Setup-1.3.1.exe) | Includes the desktop app, its runtime, and the browser extension files. Start here on x64 Windows. |
-| [Extension ZIP](https://github.com/Dineth2006/grabit/releases/download/v1.3.1/GrabIt-Extension-1.3.1.zip) | Optional separate copy for Chrome or Edge. Requires the desktop app.                               |
+| [Windows installer](https://github.com/Dineth2006/grabit/releases/download/v1.4.0/GrabIt-Setup-1.4.0.exe) | Includes the desktop app, its runtime, and the browser extension files. Start here on x64 Windows. |
+| [Extension ZIP](https://github.com/Dineth2006/grabit/releases/download/v1.4.0/GrabIt-Extension-1.4.0.zip) | Optional separate copy for Chrome or Edge. Requires the desktop app.                               |
 
-1. Run `GrabIt-Setup-1.3.1.exe` from the [official release](https://github.com/Dineth2006/grabit/releases/tag/v1.3.1). Setup installs for the current Windows user. No separate Python installation is needed.
+1. Run `GrabIt-Setup-1.4.0.exe` from the [official release](https://github.com/Dineth2006/grabit/releases/tag/v1.4.0). Setup installs for the current Windows user. No separate Python installation is needed.
 2. Launch **GrabIt** and press **Ctrl+N**. Paste a direct HTTP or HTTPS file link and confirm the destination.
 3. Select **Start download**. Open **Completed** when it finishes, then choose **Open file** or **Reveal**.
 
@@ -32,7 +46,7 @@ The default save folder is `%USERPROFILE%\Downloads\GrabIt`. Change it in **Sett
 
 > **Windows publisher warning**
 >
-> The v1.3.1 installer has no Windows publisher certificate, so Windows may show an unknown publisher warning. GrabIt separately verifies signed update information for in-app upgrades. See [Updates](#updates).
+> The v1.4.0 installer has no Windows publisher certificate, so Windows may show an unknown publisher warning. GrabIt separately verifies signed update information for in-app upgrades. See [Updates](#updates).
 
 ## Connect a browser
 
@@ -121,12 +135,12 @@ GrabIt checks URLs against yt-dlp’s site extractors and recognizes HLS (`.m3u8
 
 ## Updates
 
-**Linux 1.4.0 RC1** is a testing build. See the [Fedora guide](packaging/fedora/TESTING.md) or [Debian and AppImage guide](packaging/debian/README.md). Packaged Linux builds offer stable updates in the same format. Select **Download and verify** to save a checked package under `$XDG_DATA_HOME/grabit/updates` (normally `~/.local/share/grabit/updates`). Quit GrabIt before installing with DNF or APT. For AppImage, move the verified file to a permanent location, make it executable and reselect the extension folder if its path changed. The app never requests root access.
+**Linux.** Packaged Linux builds offer stable updates in the same format. Select **Download and verify** to save a checked package under `$XDG_DATA_HOME/grabit/updates` (normally `~/.local/share/grabit/updates`). Quit GrabIt before installing with DNF or APT. For AppImage, move the verified file to a permanent location, make it executable and reselect the extension folder if its path changed. The app never requests root access.
 
 The packaged desktop app checks [GitHub Releases](https://github.com/Dineth2006/grabit/releases) at startup and every 12 hours while running. **Settings → About GrabIt** lets you check manually or disable automatic checks.
 
 1. GrabIt fetches `update.json` and verifies its Ed25519 signature with the public key bundled in the app.
-2. If a newer stable version exists, choose **Later** or **Download and install**. GrabIt waits for approval before downloading the installer.
+2. If a newer stable version exists, choose **Later**, **Download and install** on Windows or **Download and verify** on Linux. GrabIt waits for approval before downloading the installer.
 3. After approval, GrabIt checks the installer’s size and SHA-256 digest against the signed release information. Pause active transfers or let them finish before installing.
 
 The background-only service does not display update prompts. Open the desktop window to check for updates. Upgrading from 1.2.x requires one manual **Reload** on the extensions page and a refresh of your open tabs. From 1.3.0, an extension loaded directly from the installed extension folder tries to reload when idle after a matching desktop update. Check the reported version in Settings and reload manually if necessary. If you installed from a separate ZIP, replace that copy with the new extracted files first.
@@ -239,7 +253,7 @@ The build checks JavaScript syntax, runs tests, and creates the installer and ex
 
 The [release workflow](.github/workflows/release.yml) builds Windows and Linux on version tags, pushes to `feature/linux-support` and manual runs. Only a pushed release tag can publish. A regular push to `master` does not publish an update.
 
-1. Set the same new version in [app/version.py](app/version.py) and [extension/manifest.json](extension/manifest.json). For stable releases clear `PREVIEW` to an empty string and set the [RPM spec](packaging/fedora/grabit.spec) Version to the same number without a preview suffix. Keep package revision 1 for each new version.
+1. Set the same new version in [app/version.py](app/version.py) and [extension/manifest.json](extension/manifest.json). Set the Debian revision in [build.sh](packaging/debian/build.sh). For stable releases clear `PREVIEW` to an empty string and set the [RPM spec](packaging/fedora/grabit.spec) Version to the same number without a preview suffix. Keep package revision 1 for each new version.
 2. Test and commit the reviewed changes. An administrator can then publish a new tag. For example, for version `1.3.0` run the commands below from the intended release commit.
 
    ```powershell

@@ -79,6 +79,7 @@ jobs:
           sparse-checkout: |
             app
             tools
+            docs/releases
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
@@ -108,7 +109,10 @@ jobs:
           $payload = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($manifest.payload)) | ConvertFrom-Json
           $assets = @($payload.artifacts.psobject.Properties.Name | ForEach-Object { "$folder/$_" })
           $assets += "$folder/update.json"
-          gh release create "$env:GITHUB_REF_NAME" --verify-tag --generate-notes --title "GrabIt $version" @assets
+          $notes = "docs/releases/$version.md"
+          $options = @("--generate-notes")
+          if (Test-Path $notes) { $options = @("--notes-file", $notes) }
+          gh release create "$env:GITHUB_REF_NAME" --verify-tag @options --title "GrabIt $version" @assets
 
   chrome-update:
     needs: [build, publish]
