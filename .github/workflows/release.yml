@@ -129,6 +129,12 @@ jobs:
           mkdir -p output
           docker build -t grabit-builder packaging/${{ matrix.distro }}
           docker run --rm -v "$PWD:/src:ro" -v "$PWD/output:/out" grabit-builder
+      - name: Check AppImage window offline on Ubuntu 22.04
+        if: matrix.distro == 'debian'
+        timeout-minutes: 10
+        run: |
+          docker build -t grabit-jammy -f packaging/debian/Jammy.Dockerfile packaging/debian
+          docker run --rm --init --network none -v "$PWD/output/debian:/out:ro" -v "$PWD/packaging:/pkg:ro" grabit-jammy
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.distro }}

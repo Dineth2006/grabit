@@ -24,7 +24,7 @@ dependencies or replace their notices.
 
 | Component | License information and upstream source |
 | --- | --- |
-| CPython | [Python Software Foundation license and notices](https://docs.python.org/3/license.html) |
+| CPython | [Python Software Foundation license and notices](https://docs.python.org/3/license.html). AppImage uses [Astral python-build-standalone 20261026](https://github.com/astral-sh/python-build-standalone/releases/tag/20261026), CPython 3.13.18. |
 | Qt, Qt WebEngine, Qt for Python (PySide6), Shiboken | [Qt open source licenses](https://www.qt.io/development/open-source-lgpl-obligations), [Qt for Python](https://doc.qt.io/qtforpython-6/licenses.html), [Qt source](https://download.qt.io/archive/qt/), [Chromium credits](https://doc.qt.io/qt-6/qtwebengine-licensing.html) |
 | Requests, urllib3, certifi, charset-normalizer, idna | [Apache-2.0](https://github.com/psf/requests), [MIT](https://github.com/urllib3/urllib3), [MPL-2.0](https://github.com/certifi/python-certifi), [MIT](https://github.com/jawah/charset_normalizer), [BSD](https://github.com/kjd/idna) |
 | yt-dlp, yt-dlp-ejs | [yt-dlp and dependency notices](https://github.com/yt-dlp/yt-dlp#license), [EJS](https://github.com/yt-dlp/ejs) |

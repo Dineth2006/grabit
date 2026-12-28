@@ -25,10 +25,14 @@ def launch(profile, executable):
         port = int(port_file.read_text())
         with urlopen(f"http://127.0.0.1:{port}/api/list", timeout=5) as response:
             body = json.load(response)
-        assert body["version"] == "1.4.1" and not body["downloads"]
+        assert body["version"] == "1.4.2" and not body["downloads"]
         print("API ready after %.2f seconds" % (time.monotonic() - start))
         time.sleep(4)
         assert process.poll() is None
+        if os.environ.get("GRABIT_CHECK_WINDOW") == "1":
+            window = subprocess.check_output(["xwininfo", "-name", "GrabIt"], timeout=5, text=True)
+            assert "Map State: IsViewable" in window, window
+            print("GrabIt window is visible")
         subprocess.run([executable, "--service"], timeout=12, check=True)
         assert process.poll() is None and int(port_file.read_text()) == port
         print("Second launch reused the running instance")
@@ -48,6 +52,6 @@ if __name__ == "__main__":
         launch(profile, executable)
         if executable.endswith(".AppImage"):
             manifests = list((profile / "data/grabit").glob("extension-*/manifest.json"))
-            assert len(manifests) == 1 and json.loads(manifests[0].read_text())["version"] == "1.4.1"
+            assert len(manifests) == 1 and json.loads(manifests[0].read_text())["version"] == "1.4.2"
             print("Browser extension persisted outside the mount")
         print("Restart after abrupt termination passed")

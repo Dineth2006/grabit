@@ -24,22 +24,22 @@ Choose one x86-64 package. Download it from the official release, quit GrabIt an
 
 | Desktop | Download | Install and launch |
 | --- | --- | --- |
-| Fedora 45 Workstation or KDE | [RPM](https://github.com/Dineth2006/grabit/releases/download/v1.4.1/grabit-1.4.1-1.fc45.x86_64.rpm) | Run `sudo dnf install ./grabit-1.4.1-1.fc45.x86_64.rpm`, then `grabit`. |
-| Debian 13 | [DEB](https://github.com/Dineth2006/grabit/releases/download/v1.4.1/grabit_1.4.1-1_amd64.deb) | Run `sudo apt install ./grabit_1.4.1-1_amd64.deb`, then `grabit`. |
-| Compatible Linux desktops, including Ubuntu 26.04 | [AppImage](https://github.com/Dineth2006/grabit/releases/download/v1.4.1/GrabIt-1.4.1-1-x86_64.AppImage) | Save in a permanent folder, run `chmod +x GrabIt-1.4.1-1-x86_64.AppImage`, then `./GrabIt-1.4.1-1-x86_64.AppImage`. |
+| Fedora 45 Workstation or KDE | [RPM](https://github.com/Dineth2006/grabit/releases/download/v1.4.2/grabit-1.4.2-1.fc45.x86_64.rpm) | Run `sudo dnf install ./grabit-1.4.2-1.fc45.x86_64.rpm`, then `grabit`. |
+| Debian 13 | [DEB](https://github.com/Dineth2006/grabit/releases/download/v1.4.2/grabit_1.4.2-1_amd64.deb) | Run `sudo apt install ./grabit_1.4.2-1_amd64.deb`, then `grabit`. |
+| Compatible Linux desktops, including Ubuntu 22.04 and 26.04 | [AppImage](https://github.com/Dineth2006/grabit/releases/download/v1.4.2/GrabIt-1.4.2-1-x86_64.AppImage) | Save in a permanent folder, run `chmod +x GrabIt-1.4.2-1-x86_64.AppImage`, then `./GrabIt-1.4.2-1-x86_64.AppImage`. |
 
 Run the app as your normal user. The first-launch guide covers appearance, downloads, browsers and optional login startup. Reopen it in **Settings > General**. Choose **Settings > Browser integration > Open folder** to load the bundled extension. After replacing an AppImage, select its new extension folder and re-enable login startup if the path changed.
 
-The Linux files have a signed update manifest but no individual package signatures. For a manual install, compare `sha256sum` for your download with the digest on the GitHub release page. Fedora and Debian were tested in containers and Ubuntu under WSL. Physical Fedora desktop testing is still outstanding.
+The Linux files have a signed update manifest but no individual package signatures. For a manual install, compare `sha256sum` for your download with the digest on the GitHub release page. The AppImage passed offline startup checks on Ubuntu 22.04 in a container and Ubuntu 26.04 under WSL. Fedora and Debian were tested in containers. Physical Fedora desktop testing is still outstanding.
 
 ## Install on Windows
 
-| GrabIt v1.4.1                                                                                             | What to download                                                                                   |
+| GrabIt v1.4.2                                                                                             | What to download                                                                                   |
 | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [Windows installer](https://github.com/Dineth2006/grabit/releases/download/v1.4.1/GrabIt-Setup-1.4.1.exe) | Includes the desktop app, its runtime, and the browser extension files. Start here on x64 Windows. |
-| [Extension ZIP](https://github.com/Dineth2006/grabit/releases/download/v1.4.1/GrabIt-Extension-1.4.1.zip) | Optional separate copy for Chrome or Edge. Requires the desktop app.                               |
+| [Windows installer](https://github.com/Dineth2006/grabit/releases/download/v1.4.2/GrabIt-Setup-1.4.2.exe) | Includes the desktop app, its runtime, and the browser extension files. Start here on x64 Windows. |
+| [Extension ZIP](https://github.com/Dineth2006/grabit/releases/download/v1.4.2/GrabIt-Extension-1.4.2.zip) | Optional separate copy for Chrome or Edge. Requires the desktop app.                               |
 
-1. Run `GrabIt-Setup-1.4.1.exe` from the [official release](https://github.com/Dineth2006/grabit/releases/tag/v1.4.1). Setup installs for the current Windows user. No separate Python installation is needed.
+1. Run `GrabIt-Setup-1.4.2.exe` from the [official release](https://github.com/Dineth2006/grabit/releases/tag/v1.4.2). Setup installs for the current Windows user. No separate Python installation is needed.
 2. Launch **GrabIt** and press **Ctrl+N**. Paste a direct HTTP or HTTPS file link and confirm the destination.
 3. Select **Start download**. Open **Completed** when it finishes, then choose **Open file** or **Reveal**.
 
@@ -47,7 +47,7 @@ The default save folder is `%USERPROFILE%\Downloads\GrabIt`. Change it in **Sett
 
 > **Windows publisher warning**
 >
-> The v1.4.1 installer has no Windows publisher certificate, so Windows may show an unknown publisher warning. GrabIt separately verifies signed update information for in-app upgrades. See [Updates](#updates).
+> The v1.4.2 installer has no Windows publisher certificate, so Windows may show an unknown publisher warning. GrabIt separately verifies signed update information for in-app upgrades. See [Updates](#updates).
 
 ## Connect a browser
 

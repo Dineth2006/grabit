@@ -39,12 +39,21 @@ echo 'LINUX_PACKAGE = "appimage"' >> "$app/opt/grabit/app/version.py"
 install -m755 "$pkg/AppRun" "$app/AppRun"
 install -m644 "$pkg/launch.py" "$app/launch.py"
 echo "$version" > "$app/build-id"
-install -m755 /usr/bin/python3.13 "$app/usr/bin/"
-mkdir -p "$app/usr/lib"
-cp -a /usr/lib/python3.13 "$app/usr/lib/"
-find "$app/usr/lib" -name '*.pyc' -delete
-rm -f "$app/usr/lib/python3.13/sitecustomize.py"
-install -Dm644 /usr/share/doc/python3.13/copyright "$app/usr/share/doc/python3.13/copyright"
+# Debian 13's interpreter needs glibc 2.38. Use relocatable CPython only
+# for the AppImage, leaving the DEB on the distro's Python.
+python_archive=/stage/cpython.tar.gz
+if [[ -n "${APPIMAGE_PYTHON:-}" ]]; then
+    cp "$APPIMAGE_PYTHON" "$python_archive"
+else
+    curl -fsSL --retry 3 'https://releases.astral.sh/github/python-build-standalone/releases/download/20261026/cpython-3.13.18%2B20261026-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz' -o "$python_archive"
+fi
+echo "df15fe60d3ff55bf9dcf25824b5572756bb8816ff93865a273d3301d7066a8b7  $python_archive" | sha256sum -c -
+tar -xzf "$python_archive" -C "$app/usr" --strip-components=1 \
+    --exclude='python/lib/python3.13/site-packages' \
+    --exclude='python/lib/python3.13/ensurepip' \
+    --exclude='python/lib/python3.13/lib-dynload/_tkinter*' \
+    python/bin/python3.13 python/lib/libpython3.13.so.1.0 python/lib/python3.13
+"$app/usr/bin/python3.13" -ISB -c 'import ssl, sqlite3, sys; assert sys.prefix == "/stage/AppDir/usr"'
 cp /stage/grabit.desktop "$app/grabit.desktop"
 cp "$app/opt/grabit/assets/grabit.png" "$app/grabit.png"
 ln -s grabit.png "$app/.DirIcon"
