@@ -33,6 +33,7 @@ dependencies or replace their notices.
 | Mutagen | [GPL-2.0-or-later](https://github.com/quodlibet/mutagen) |
 | cryptography, PyCryptodome, curl_cffi | [Apache-2.0 or BSD](https://github.com/pyca/cryptography), [public domain and BSD](https://github.com/Legrandin/pycryptodome), [curl_cffi and bundled dependencies](https://github.com/lexiforest/curl_cffi) |
 | PyInstaller bootloader (Windows) | [GPL with distribution exception](https://pyinstaller.org/en/stable/license.html) |
+| X11 support (AppImage only) | Selected Ubuntu 22.04 libraries from libxkbcommon, libX11, libxcb and xcb-util packages. See opt/grabit/x11-notices inside the image for individual copyright and license terms and [the package list](https://github.com/Dineth2006/grabit/blob/v1.4.3/packaging/debian/x11-packages). |
 | AppImage runtime (AppImage only) | [Type 2 runtime](https://github.com/AppImage/type2-runtime) |
 
 For component versions and bundled notices, see the Windows licenses folder

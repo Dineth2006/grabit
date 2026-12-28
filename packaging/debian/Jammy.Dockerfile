@@ -1,7 +1,8 @@
 FROM ubuntu:22.04
-COPY dependencies /tmp/dependencies
-RUN apt-get -o Acquire::Retries=3 update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    python3 xvfb xauth x11-utils $(sed 's/t64//g' /tmp/dependencies) \
+COPY dependencies x11-packages /tmp/
+RUN tr ' ' '\n' < /tmp/x11-packages > /tmp/omit && apt-get -o Acquire::Retries=3 update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    python3 xvfb xauth x11-utils $(tr ' ' '\n' < /tmp/dependencies | grep -vxFf /tmp/omit | sed 's/t64//g') \
+    && test ! -e /usr/lib/x86_64-linux-gnu/libxkbcommon-x11.so.0 \
     && useradd -m tester
 USER tester
 WORKDIR /tmp

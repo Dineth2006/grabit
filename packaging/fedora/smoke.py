@@ -25,7 +25,7 @@ def launch(profile, executable):
         port = int(port_file.read_text())
         with urlopen(f"http://127.0.0.1:{port}/api/list", timeout=5) as response:
             body = json.load(response)
-        assert body["version"] == "1.4.2" and not body["downloads"]
+        assert body["version"] == "1.4.3" and not body["downloads"]
         print("API ready after %.2f seconds" % (time.monotonic() - start))
         time.sleep(4)
         assert process.poll() is None
@@ -52,6 +52,6 @@ if __name__ == "__main__":
         launch(profile, executable)
         if executable.endswith(".AppImage"):
             manifests = list((profile / "data/grabit").glob("extension-*/manifest.json"))
-            assert len(manifests) == 1 and json.loads(manifests[0].read_text())["version"] == "1.4.2"
+            assert len(manifests) == 1 and json.loads(manifests[0].read_text())["version"] == "1.4.3"
             print("Browser extension persisted outside the mount")
         print("Restart after abrupt termination passed")

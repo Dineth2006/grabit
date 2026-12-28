@@ -4,7 +4,7 @@
 %global _build_id_links none
 %global _binary_payload w6.zstdio
 Name: grabit
-Version: 1.4.2
+Version: 1.4.3
 Release: 1%{?dist}
 Summary: GrabIt desktop download manager
 License: GPL-3.0-only

@@ -1,4 +1,4 @@
-# GrabIt 1.4.2 on Debian and AppImage
+# GrabIt 1.4.3 on Debian and AppImage
 
 For public downloads see the [installation instructions](../../README.md#install-on-linux). The steps below use local x86-64 builds with checksum sidecars. Use one format at a time. They share your GrabIt settings and queue with other Linux builds. Quit GrabIt before switching. Use a separate test account if you have important transfers.
 
@@ -24,7 +24,7 @@ chmod +x GrabIt-*.AppImage
 ./GrabIt-*.AppImage
 ```
 
-The image includes Python, Qt, Node and FFmpeg. It targets x86-64 Linux desktops with glibc 2.35 or newer and the required graphics, audio, NSS and X11 or Wayland libraries. See [dependencies](dependencies) for the Debian package names. Offline launches were verified on Ubuntu 22.04 with Xvfb and Ubuntu 26.04 with WSLg. Older distributions and other architectures are unverified.
+The image includes Python, Qt, Node, FFmpeg and [X11 helper libraries](x11-packages) from Ubuntu 22.04. The AppImage startup test omits these helpers from its host package list and requires libxkbcommon-x11 to be absent on the host. It targets x86-64 Linux desktops with glibc 2.35 or newer and the required graphics, audio, NSS and X11 or Wayland libraries. See [dependencies](dependencies) for the Debian package names. Offline launches were verified on Ubuntu 22.04 with Xvfb and Ubuntu 26.04 with WSLg. Older distributions and other architectures are unverified.
 
 If FUSE is unavailable, extract once in a fresh directory and keep the extracted folder in place.
 
@@ -33,7 +33,7 @@ If FUSE is unavailable, extract once in a fresh directory and keep the extracted
 ./squashfs-root/AppRun
 ```
 
-Start at login uses the AppImage path or the extracted AppRun path. Disable it before moving the file, then enable it from the new location. Settings → Browser integration opens a persistent extension copy under the XDG data directory (normally ~/.local/share/grabit/extension-1.4.2-1). Load it manually in a test profile. After a version change, select the new folder. Automatic extension updates are unavailable for unpacked installs.
+Start at login uses the AppImage path or the extracted AppRun path. Disable it before moving the file, then enable it from the new location. Settings → Browser integration opens a persistent extension copy under the XDG data directory (normally ~/.local/share/grabit/extension-1.4.3-1). Load it manually in a test profile. After a version change, select the new folder. Automatic extension updates are unavailable for unpacked installs.
 
 ## Desktop and transfer checks
 
