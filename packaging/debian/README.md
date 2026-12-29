@@ -1,4 +1,4 @@
-# GrabIt 1.4.3 on Debian and AppImage
+# GrabIt 1.4.4 on Debian and AppImage
 
 For public downloads see the [installation instructions](../../README.md#install-on-linux). The steps below use local x86-64 builds with checksum sidecars. Use one format at a time. They share your GrabIt settings and queue with other Linux builds. Quit GrabIt before switching. Use a separate test account if you have important transfers.
 
@@ -33,7 +33,7 @@ If FUSE is unavailable, extract once in a fresh directory and keep the extracted
 ./squashfs-root/AppRun
 ```
 
-Start at login uses the AppImage path or the extracted AppRun path. Disable it before moving the file, then enable it from the new location. Settings → Browser integration opens a persistent extension copy under the XDG data directory (normally ~/.local/share/grabit/extension-1.4.3-1). Load it manually in a test profile. After a version change, select the new folder. Automatic extension updates are unavailable for unpacked installs.
+Start at login uses the AppImage path or the extracted AppRun path. Disable it before moving the file, then enable it from the new location. Settings → Browser integration opens a persistent extension copy under the XDG data directory (normally ~/.local/share/grabit/extension-1.4.4-1). Load it manually in a test profile. After a version change, select the new folder. Automatic extension updates are unavailable for unpacked installs.
 
 ## Desktop and transfer checks
 

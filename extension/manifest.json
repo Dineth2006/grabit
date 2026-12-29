@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "GrabIt",
   "author": "R.H.B.Dineth Indusara",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "minimum_chrome_version": "116",
   "icons": { "128": "icon.png" },
   "host_permissions": ["http://127.0.0.1/*"],

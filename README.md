@@ -24,9 +24,9 @@ Choose one x86-64 package. Download it from the official release, quit GrabIt an
 
 | Desktop | Download | Install and launch |
 | --- | --- | --- |
-| Fedora 45 Workstation or KDE | [RPM](https://github.com/Dineth2006/grabit/releases/download/v1.4.3/grabit-1.4.3-1.fc45.x86_64.rpm) | Run `sudo dnf install ./grabit-1.4.3-1.fc45.x86_64.rpm`, then `grabit`. |
-| Debian 13 | [DEB](https://github.com/Dineth2006/grabit/releases/download/v1.4.3/grabit_1.4.3-1_amd64.deb) | Run `sudo apt install ./grabit_1.4.3-1_amd64.deb`, then `grabit`. |
-| Compatible Linux desktops, including Ubuntu 22.04 and 26.04 | [AppImage](https://github.com/Dineth2006/grabit/releases/download/v1.4.3/GrabIt-1.4.3-1-x86_64.AppImage) | Save in a permanent folder, run `chmod +x GrabIt-1.4.3-1-x86_64.AppImage`, then `./GrabIt-1.4.3-1-x86_64.AppImage`. |
+| Fedora 45 Workstation or KDE | [RPM](https://github.com/Dineth2006/grabit/releases/download/v1.4.4/grabit-1.4.4-1.fc45.x86_64.rpm) | Run `sudo dnf install ./grabit-1.4.4-1.fc45.x86_64.rpm`, then `grabit`. |
+| Debian 13 | [DEB](https://github.com/Dineth2006/grabit/releases/download/v1.4.4/grabit_1.4.4-1_amd64.deb) | Run `sudo apt install ./grabit_1.4.4-1_amd64.deb`, then `grabit`. |
+| Compatible Linux desktops, including Ubuntu 22.04 and 26.04 | [AppImage](https://github.com/Dineth2006/grabit/releases/download/v1.4.4/GrabIt-1.4.4-1-x86_64.AppImage) | Save in a permanent folder, run `chmod +x GrabIt-1.4.4-1-x86_64.AppImage`, then `./GrabIt-1.4.4-1-x86_64.AppImage`. |
 
 Run the app as your normal user. The first-launch guide covers appearance, downloads, browsers and optional login startup. Reopen it in **Settings > General**. Choose **Settings > Browser integration > Open folder** to load the bundled extension. After replacing an AppImage, select its new extension folder and re-enable login startup if the path changed.
 
@@ -34,12 +34,12 @@ The Linux files have a signed update manifest but no individual package signatur
 
 ## Install on Windows
 
-| GrabIt v1.4.3                                                                                             | What to download                                                                                   |
+| GrabIt v1.4.4                                                                                             | What to download                                                                                   |
 | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [Windows installer](https://github.com/Dineth2006/grabit/releases/download/v1.4.3/GrabIt-Setup-1.4.3.exe) | Includes the desktop app, its runtime, and the browser extension files. Start here on x64 Windows. |
-| [Extension ZIP](https://github.com/Dineth2006/grabit/releases/download/v1.4.3/GrabIt-Extension-1.4.3.zip) | Optional separate copy for Chrome or Edge. Requires the desktop app.                               |
+| [Windows installer](https://github.com/Dineth2006/grabit/releases/download/v1.4.4/GrabIt-Setup-1.4.4.exe) | Includes the desktop app, its runtime, and the browser extension files. Start here on x64 Windows. |
+| [Extension ZIP](https://github.com/Dineth2006/grabit/releases/download/v1.4.4/GrabIt-Extension-1.4.4.zip) | Optional separate copy for Chrome or Edge. Requires the desktop app.                               |
 
-1. Run `GrabIt-Setup-1.4.3.exe` from the [official release](https://github.com/Dineth2006/grabit/releases/tag/v1.4.3). Setup installs for the current Windows user. No separate Python installation is needed.
+1. Run `GrabIt-Setup-1.4.4.exe` from the [official release](https://github.com/Dineth2006/grabit/releases/tag/v1.4.4). Setup installs for the current Windows user. No separate Python installation is needed.
 2. Launch **GrabIt** and press **Ctrl+N**. Paste a direct HTTP or HTTPS file link and confirm the destination.
 3. Select **Start download**. Open **Completed** when it finishes, then choose **Open file** or **Reveal**.
 
@@ -47,7 +47,7 @@ The default save folder is `%USERPROFILE%\Downloads\GrabIt`. Change it in **Sett
 
 > **Windows publisher warning**
 >
-> The v1.4.3 installer has no Windows publisher certificate, so Windows may show an unknown publisher warning. GrabIt separately verifies signed update information for in-app upgrades. See [Updates](#updates).
+> The v1.4.4 installer has no Windows publisher certificate, so Windows may show an unknown publisher warning. GrabIt separately verifies signed update information for in-app upgrades. See [Updates](#updates).
 
 ## Connect a browser
 
