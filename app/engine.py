@@ -24,6 +24,20 @@ MAX_SEGMENTS = 16
 MAX_CONNECTIONS = 64
 
 
+def facebook_video_share(url):
+    link = urlparse(url)
+    return (link.scheme in ("https", "http")
+            and link.hostname in ("facebook.com", "www.facebook.com", "m.facebook.com")
+            and bool(re.fullmatch(r"/share/[vr]/[\w-]+/?", link.path)))
+
+
+def connection_notice(error):
+    if "WinError 10013" in str(error):
+        return ("Windows denied the network connection (10013). Check GrabIt's network "
+                "permissions and try again.")
+    return ""
+
+
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
 
@@ -100,7 +114,7 @@ class Download:
             "done": self.done,
             "speed": round(self.speed, 1),
             "state": self.state.value,
-            "error": self.error,
+            "error": connection_notice(self.error) or self.error,
             "segments": self.seg_used,
             "connections": self._connections,
             "peak_connections": self.meta.get("peak_connections", 0),
@@ -284,6 +298,15 @@ class DownloadManager:
         with self._mu:
             dl = self.get(id_)
             if dl and dl.state in (State.PAUSED, State.ERROR, State.CANCELLED):
+                # Older releases queued Facebook share pages as HTTP files.
+                if (dl.state == State.ERROR and not dl.done and not dl.is_media
+                        and facebook_video_share(dl.url) and self.media_worker):
+                    dl.kind = "media"
+                    dl.seg_used = dl.total_size = 0
+                    dl.seg_bounds.clear()
+                    dl.seg_pos.clear()
+                    if dl.part_path and dl.part_path.is_file() and dl.part_path.stat().st_size == 0:
+                        dl.part_path.unlink(missing_ok=True)
                 dl.state = State.PENDING
                 self.dispatch()
 

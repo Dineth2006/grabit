@@ -143,11 +143,15 @@ class MediaTests(unittest.TestCase):
     def test_routing(self):
         from app.api_server import looks_like_media
         for url in ("https://www.instagram.com/reels/DfukHEXz3_Y/",
+                    "https://www.facebook.com/share/v/abc123/?mibextid=example",
+                    "https://m.facebook.com/share/r/abc123",
                     "https://www.instagram.com/share/reel/example/",
                     "https://soundcloud.com/example/song",
                     "https://example.org/live.m3u8?i=1", "https://example.org/a.mpd"):
             self.assertTrue(looks_like_media(url), url)
         for url in ("https://instagram.com.example.org/test.zip",
+                    "https://facebook.com.example.org/share/v/abc123/",
+                    "https://example.org/share/v/abc123/",
                     "https://www.dropbox.com/s/example/notes.pdf?dl=1",
                     "https://example.org/test.mp4", "https://example.org/get?id=42"):
             self.assertFalse(looks_like_media(url), url)

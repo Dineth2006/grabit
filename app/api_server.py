@@ -19,6 +19,7 @@ import requests
 
 from .version import __version__
 from .browsers import Connections
+from .engine import facebook_video_share
 from . import settings
 
 BASE_PORT = 8787
@@ -60,6 +61,8 @@ def looks_like_media(url: str) -> bool:
     if parsed.path.lower().endswith((".m3u8", ".mpd")):
         return True
     # Share links redirect to the canonical post before the site extractor runs.
+    if facebook_video_share(url):
+        return True
     if parsed.hostname in ("instagram.com", "www.instagram.com") and parsed.path.startswith("/share/"):
         return True
     # File hosts also have video extractors. Respect explicit file downloads.
@@ -313,7 +316,9 @@ def _make_handler(api: ApiServer):
                     self._json({"ok": False, "error": "bad url"}, 400)
                     return
                 kind = data.get("kind")
-                if kind not in ("file", "media"):
+                if facebook_video_share(url):
+                    kind = "media"
+                elif kind not in ("file", "media"):
                     kind = "media" if looks_like_media(url) else "file"
                 dest = data.get("dest") or str(api.mgr.dest_dir)
                 meta = {"source": self.headers.get("Origin") or "local-api"}

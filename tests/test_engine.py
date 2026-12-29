@@ -88,6 +88,26 @@ class Transfers(unittest.TestCase):
             self.mgr.remove(d.id)
             self.assertEqual(d.path.read_bytes(), PAYLOAD)
 
+    def test_retry_failed_facebook_share_as_media(self):
+        calls = []
+        def media(job, quality):
+            calls.append((job.kind, quality))
+            job.state = State.FINISHED
+
+        self.mgr.media_worker = media
+        job = self.mgr.add("https://www.facebook.com/share/v/test123/",
+                           meta={"start_at": time() + 300, "quality": "720p"})
+        job.meta["start_at"] = 0
+        job.state = State.ERROR
+        job.seg_bounds = [(0, 0)]
+        job.error = "HTTPSConnectionPool [WinError 10013] denied"
+        self.assertIn("Windows denied", job.to_dict()["error"])
+        self.mgr.resume(job.id)
+        self.wait(lambda: not self.mgr.slots_in_use)
+        self.assertEqual(calls, [("media", "720p")])
+        self.assertEqual(job.seg_bounds, [])
+        self.mgr.shutdown()
+
     def test_resume_segments_after_restart(self):
         d = self.mgr.add(self.url+"file", meta={"speed_limit": 2**20})
         self.wait(lambda: d.done > 131072)

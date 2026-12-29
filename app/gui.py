@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QMainWindow, QMenu,
 from . import browsers, platforms, settings
 from .api_server import looks_like_media, probe_url
 from .ytdlp import inspect_media
-from .engine import State, guess_filename, MAX_CONNECTIONS
+from .engine import State, guess_filename, MAX_CONNECTIONS, connection_notice, facebook_video_share
 from .version import AUTHOR, __version__, LINUX_PACKAGE, PREVIEW
 from .updater import Updater
 
@@ -194,7 +194,12 @@ class Bridge(QObject):
                 for entry in entries:
                     entry["title"] = entry.get("title") or guess_filename(entry["url"])
                 items.extend(entries)
-            except Exception:
+            except Exception as exc:
+                notice = connection_notice(exc)
+                if not notice and facebook_video_share(url):
+                    notice = "Facebook could not provide the video. Open the shared link in a browser and paste the full video or reel URL."
+                if notice and notice not in notices:
+                    notices.append(notice)
                 errors.append(url)
         if request["id"] == self.scan_id:
             self.result.emit(json.dumps(dict(review=request["id"], items=items,
